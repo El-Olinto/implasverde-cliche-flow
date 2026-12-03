@@ -173,7 +173,7 @@ app.get('/api/assets/:name', (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '6.0.0', timestamp: new Date().toISOString() });
+  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '6.1.0', timestamp: new Date().toISOString() });
 });
 
 app.get('/api/settings/public', (req, res) => {
@@ -243,6 +243,86 @@ app.patch('/api/auth/preferences', requireAuth, (req, res) => {
     return res.status(404).json({ error: 'Usuário não encontrado.' });
   }
   user.theme_preference = theme_preference;
+  writeDb(db);
+  res.json({ ok: true, user: sanitizeUser(user) });
+});
+
+const ALLOWED_AVATAR_MIMES = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp',
+};
+
+function removeOldAvatarFile(avatarUrl) {
+  if (!avatarUrl || typeof avatarUrl !== 'string' || !avatarUrl.startsWith('/api/uploads/')) {
+    return;
+  }
+  const oldFilename = path.basename(avatarUrl);
+  if (!oldFilename.startsWith('avatar-')) return;
+  const oldPath = path.join(UPLOADS_DIR, oldFilename);
+  try {
+    if (fs.existsSync(oldPath)) {
+      fs.unlinkSync(oldPath);
+    }
+  } catch {
+    // ignore cleanup error
+  }
+}
+
+app.post('/api/auth/avatar', requireAuth, (req, res) => {
+  const { mimeType, dataBase64 } = req.body || {};
+  const normalizedMime = String(mimeType || '').trim().toLowerCase();
+  const ext = ALLOWED_AVATAR_MIMES[normalizedMime];
+  if (!ext) {
+    return res.status(400).json({
+      error: 'Formato não suportado. Envie uma imagem PNG, JPG ou WebP.',
+    });
+  }
+
+  const rawBase64 = String(dataBase64 || '').trim();
+  if (!rawBase64) {
+    return res.status(400).json({ error: 'Imagem vazia ou inválida.' });
+  }
+  const cleanBase64 = rawBase64.replace(/^data:[^;]+;base64,/, '');
+  const buffer = Buffer.from(cleanBase64, 'base64');
+  if (!buffer.length) {
+    return res.status(400).json({ error: 'Não foi possível decodificar a imagem enviada.' });
+  }
+  if (buffer.length > 2 * 1024 * 1024) {
+    return res.status(400).json({ error: 'A foto de perfil deve ter no máximo 2 MB.' });
+  }
+
+  const db = readDb();
+  const user = db.users.find((u) => u.id === req.user.id);
+  if (!user) {
+    return res.status(404).json({ error: 'Usuário não encontrado.' });
+  }
+
+  if (!fs.existsSync(UPLOADS_DIR)) {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  }
+
+  removeOldAvatarFile(user.avatar_url);
+
+  const safeUserId = String(user.id).replace(/[^a-zA-Z0-9_-]/g, '');
+  const savedFilename = `avatar-${safeUserId}-${Date.now()}.${ext}`;
+  fs.writeFileSync(path.join(UPLOADS_DIR, savedFilename), buffer);
+
+  user.avatar_url = `/api/uploads/${savedFilename}`;
+  writeDb(db);
+
+  res.json({ ok: true, user: sanitizeUser(user) });
+});
+
+app.delete('/api/auth/avatar', requireAuth, (req, res) => {
+  const db = readDb();
+  const user = db.users.find((u) => u.id === req.user.id);
+  if (!user) {
+    return res.status(404).json({ error: 'Usuário não encontrado.' });
+  }
+  removeOldAvatarFile(user.avatar_url);
+  user.avatar_url = null;
   writeDb(db);
   res.json({ ok: true, user: sanitizeUser(user) });
 });

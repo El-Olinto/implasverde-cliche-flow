@@ -14,6 +14,7 @@ interface AuthContextValue {
     requested_role?: Role;
   }) => Promise<RegisterResponse>;
   logout: () => Promise<void>;
+  updateUser: (nextUser: User) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -68,8 +69,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  function updateUser(nextUser: User) {
+    setUser(nextUser);
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

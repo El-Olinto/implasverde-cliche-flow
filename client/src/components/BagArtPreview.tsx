@@ -21,10 +21,10 @@ export function BagArtPreview({
 }: BagArtPreviewProps) {
   if (!artUrl) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 text-slate-400 p-6 text-center">
-        <ImageOff className="w-10 h-10 mb-2 text-slate-300" />
-        <p className="text-sm font-medium text-slate-500">Nenhuma arte anexada ainda</p>
-        <p className="text-xs text-slate-400 mt-1">
+      <div className="flex flex-col items-center justify-center h-64 rounded-xl border-2 border-dashed border-slate-200 dark:border-[#1D3B24] bg-slate-50 dark:bg-[#08140B] text-slate-400 dark:text-[#A7C4AE] p-6 text-center">
+        <ImageOff className="w-10 h-10 mb-2 text-slate-300 dark:text-[#1D3B24]" />
+        <p className="text-sm font-medium text-slate-500 dark:text-[#F2F7F3]">Nenhuma arte anexada ainda</p>
+        <p className="text-xs text-slate-400 dark:text-[#A7C4AE] mt-1">
           O Design irá anexar o layout v{artVersion} para {clientName}.
         </p>
       </div>
@@ -32,16 +32,16 @@ export function BagArtPreview({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
-      <div className="flex items-center justify-between px-3 py-2 bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
-        <span className="font-semibold text-slate-700">Preview da Arte — Versão v{artVersion}</span>
+    <div className="rounded-xl border border-slate-200 dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] overflow-hidden shadow-sm">
+      <div className="flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-[#08140B] border-b border-slate-200 dark:border-[#1D3B24] text-xs text-slate-600 dark:text-[#A7C4AE]">
+        <span className="font-semibold text-slate-700 dark:text-[#F2F7F3]">Preview da Arte — Versão v{artVersion}</span>
         <span>
           {dimensions} • {printColors}
         </span>
       </div>
       <div
         onClick={onInspect}
-        className={`p-4 flex items-center justify-center bg-slate-100/70 relative group ${
+        className={`p-4 flex items-center justify-center bg-slate-100/70 dark:bg-[#08140B]/70 relative group ${
           onInspect ? 'cursor-pointer' : ''
         }`}
       >
@@ -59,16 +59,16 @@ export function BagArtPreview({
         )}
       </div>
       {onInspect && (
-        <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+        <div className="px-3 py-2 bg-slate-50 dark:bg-[#08140B] border-t border-slate-200 dark:border-[#1D3B24] flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onInspect}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0E3801] hover:bg-[#064C26] text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0E3801] dark:bg-[#00A63C] hover:bg-[#064C26] dark:hover:bg-[#009C3B] text-white text-xs font-bold cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" /> Inspecionar / Zoom & Erros
           </button>
           {openAnnotationsCount > 0 && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300">
               <AlertCircle className="w-3 h-3" /> {openAnnotationsCount} ponto(s)
             </span>
           )}

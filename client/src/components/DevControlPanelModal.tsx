@@ -142,6 +142,14 @@ export function DevControlPanelModal({
     loadOverview();
   }, []);
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   function clearFeedback() {
     setError('');
     setSuccess('');
@@ -173,6 +181,10 @@ export function DevControlPanelModal({
 
   async function handleRoleChange(u: User, role: Role) {
     clearFeedback();
+    if (u.id === currentUser?.id && role !== 'DEV') {
+      setError('Você não pode remover seu próprio papel DEV.');
+      return;
+    }
     try {
       await api.updateUser(u.id, { role });
       setSuccess(`Papel de ${u.name} atualizado para ${role}.`);
@@ -184,6 +196,10 @@ export function DevControlPanelModal({
 
   async function handleToggleActive(u: User) {
     clearFeedback();
+    if (u.id === currentUser?.id && u.active) {
+      setError('Você não pode desativar sua própria conta.');
+      return;
+    }
     try {
       await api.updateUser(u.id, { active: !u.active });
       setSuccess(`Usuário ${u.name} ${!u.active ? 'reativado' : 'desativado'}.`);
@@ -315,7 +331,12 @@ export function DevControlPanelModal({
   const pendingUsers = users.filter((u) => u.approval_status === 'PENDENTE');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E3801]/60 dark:bg-black/75 backdrop-blur-xs p-0 sm:p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E3801]/60 dark:bg-black/75 backdrop-blur-xs p-0 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="bg-white dark:bg-[#0F2414] rounded-none sm:rounded-3xl shadow-2xl w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col border-0 sm:border border-[#E6E6E6] dark:border-[#1D3B24] overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#E6E6E6] dark:border-[#1D3B24] bg-slate-900 dark:bg-[#08140B] text-white shrink-0">
@@ -338,6 +359,7 @@ export function DevControlPanelModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Fechar"
             className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
@@ -415,13 +437,13 @@ export function DevControlPanelModal({
           {activeTab === 'users' && (
             <div className="space-y-5">
               {pendingUsers.length > 0 && (
-                <div className="bg-amber-50/90 rounded-2xl p-4 border-2 border-amber-300 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-xs font-extrabold uppercase tracking-wider text-amber-900 flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-amber-600" />
+                <div className="bg-amber-50/90 dark:bg-amber-950/35 rounded-2xl p-4 border-2 border-amber-300 dark:border-amber-700/70 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-amber-900 dark:text-amber-300 flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                       Solicitações de Acesso Pendentes ({pendingUsers.length})
                     </div>
-                    <span className="text-[11px] font-semibold text-amber-800">
+                    <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-200/80">
                       Revise o perfil e aprove ou rejeite com 1 clique
                     </span>
                   </div>
@@ -433,16 +455,16 @@ export function DevControlPanelModal({
                       return (
                         <div
                           key={u.id}
-                          className="bg-white rounded-2xl p-3.5 border border-amber-200 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+                          className="bg-white dark:bg-[#08140B] rounded-2xl p-3.5 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-3 shadow-xs"
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-extrabold text-sm text-[#1A1A1A]">{u.name}</span>
-                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">
+                              <span className="font-extrabold text-sm text-[#1A1A1A] dark:text-[#F2F7F3]">{u.name}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 text-[10px] font-extrabold uppercase">
                                 Solicitou: {u.requested_role || u.role}
                               </span>
                             </div>
-                            <div className="text-xs text-[#4D4D4D] mt-0.5">
+                            <div className="text-xs text-[#4D4D4D] dark:text-[#A7C4AE] mt-0.5">
                               {u.email} • <span className="font-semibold">{u.company_name}</span>
                               {u.created_at && ` • ${formatDateTime(u.created_at)}`}
                             </div>
@@ -458,7 +480,7 @@ export function DevControlPanelModal({
                                   [u.id]: e.target.value as Role,
                                 }))
                               }
-                              className="px-3 py-1.5 rounded-full border border-[#E6E6E6] bg-white text-xs font-bold text-[#0E3801]"
+                              className="px-3 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#142E19] text-xs font-bold text-[#0E3801] dark:text-[#F2F7F3]"
                               title="Definir perfil ao aprovar"
                             >
                               {ALL_ROLES.map((r) => (
@@ -472,7 +494,7 @@ export function DevControlPanelModal({
                               type="button"
                               disabled={isProcessing}
                               onClick={() => handleApprovalDecision(u, 'APROVADO')}
-                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] dark:hover:bg-[#009C3B] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
                             >
                               <Check className="w-3.5 h-3.5" />
                               Aprovar
@@ -482,7 +504,7 @@ export function DevControlPanelModal({
                               type="button"
                               disabled={isProcessing}
                               onClick={() => handleApprovalDecision(u, 'REJEITADO')}
-                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
                             >
                               <XCircle className="w-3.5 h-3.5" />
                               Rejeitar
@@ -497,10 +519,10 @@ export function DevControlPanelModal({
 
               <form
                 onSubmit={handleCreateUser}
-                className="bg-[#F5F5F5] rounded-2xl p-4 border border-[#E6E6E6] space-y-3"
+                className="bg-[#F5F5F5] dark:bg-[#08140B] rounded-2xl p-4 border border-[#E6E6E6] dark:border-[#1D3B24] space-y-3"
               >
-                <div className="text-xs font-extrabold uppercase tracking-wider text-[#0E3801] flex items-center gap-1.5">
-                  <UserPlus className="w-4 h-4 text-[#009C3B]" /> Criar Novo Usuário (Qualquer Papel)
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C] flex items-center gap-1.5">
+                  <UserPlus className="w-4 h-4 text-[#009C3B] dark:text-[#99F90C]" /> Criar Novo Usuário (Qualquer Papel)
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                   <input
@@ -508,7 +530,7 @@ export function DevControlPanelModal({
                     placeholder="Nome completo"
                     value={newUserForm.name}
                     onChange={(e) => setNewUserForm({ ...newUserForm, name: e.target.value })}
-                    className="px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                    className="px-3.5 py-2 rounded-full bg-white dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#A7C4AE]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
                   />
                   <input
                     required
@@ -516,7 +538,7 @@ export function DevControlPanelModal({
                     placeholder="E-mail"
                     value={newUserForm.email}
                     onChange={(e) => setNewUserForm({ ...newUserForm, email: e.target.value })}
-                    className="px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                    className="px-3.5 py-2 rounded-full bg-white dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#A7C4AE]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
                   />
                   <input
                     required
@@ -524,12 +546,12 @@ export function DevControlPanelModal({
                     placeholder="Senha inicial"
                     value={newUserForm.password}
                     onChange={(e) => setNewUserForm({ ...newUserForm, password: e.target.value })}
-                    className="px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                    className="px-3.5 py-2 rounded-full bg-white dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#A7C4AE]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
                   />
                   <select
                     value={newUserForm.role}
                     onChange={(e) => setNewUserForm({ ...newUserForm, role: e.target.value as Role })}
-                    className="px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                    className="px-3.5 py-2 rounded-full bg-white dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs font-semibold text-[#1A1A1A] dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
                   >
                     {ALL_ROLES.map((r) => (
                       <option key={r} value={r}>
@@ -541,14 +563,14 @@ export function DevControlPanelModal({
                     placeholder="Empresa"
                     value={newUserForm.company_name}
                     onChange={(e) => setNewUserForm({ ...newUserForm, company_name: e.target.value })}
-                    className="px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                    className="px-3.5 py-2 rounded-full bg-white dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#A7C4AE]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
                   />
                 </div>
                 <div className="flex justify-end">
                   <button
                     type="submit"
                     disabled={creatingUser}
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] dark:hover:bg-[#009C3B] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     {creatingUser ? 'Criando...' : 'Criar Usuário'}
@@ -556,10 +578,10 @@ export function DevControlPanelModal({
                 </div>
               </form>
 
-              <div className="border border-[#E6E6E6] rounded-2xl overflow-x-auto">
+              <div className="border border-[#E6E6E6] dark:border-[#1D3B24] rounded-2xl overflow-x-auto bg-white dark:bg-[#0F2414]">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-[#F5F5F5] border-b border-[#E6E6E6] text-[#4D4D4D] uppercase tracking-wider font-bold">
+                    <tr className="bg-[#F5F5F5] dark:bg-[#08140B] border-b border-[#E6E6E6] dark:border-[#1D3B24] text-[#4D4D4D] dark:text-[#A7C4AE] uppercase tracking-wider font-bold">
                       <th className="py-3 px-4">Usuário</th>
                       <th className="py-3 px-4">Empresa</th>
                       <th className="py-3 px-4">Papel</th>
@@ -567,10 +589,10 @@ export function DevControlPanelModal({
                       <th className="py-3 px-4 text-right">Ações DEV</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E6E6E6]">
+                  <tbody className="divide-y divide-[#E6E6E6] dark:divide-[#1D3B24]">
                     {loadingUsers ? (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-[#4D4D4D]">
+                        <td colSpan={5} className="py-8 text-center text-[#4D4D4D] dark:text-[#A7C4AE]">
                           Carregando usuários...
                         </td>
                       </tr>
@@ -578,22 +600,21 @@ export function DevControlPanelModal({
                       users.map((u) => {
                         const isSelf = u.id === currentUser?.id;
                         const isEditingPass = passwordTargetId === u.id;
-                        const pendingUsers = users.filter((u) => u.approval_status === 'PENDENTE');
 
-  return (
-                          <tr key={u.id} className="hover:bg-[#F5F5F5]/60">
+                        return (
+                          <tr key={u.id} className="hover:bg-[#F5F5F5]/60 dark:hover:bg-[#142E19]/70 transition-colors">
                             <td className="py-3 px-4">
-                              <div className="font-bold text-[#1A1A1A]">
-                                {u.name} {isSelf && <span className="text-[10px] text-[#009C3B]">(Você)</span>}
+                              <div className="font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">
+                                {u.name} {isSelf && <span className="text-[10px] text-[#009C3B] dark:text-[#99F90C]">(Você)</span>}
                               </div>
-                              <div className="text-[11px] text-[#4D4D4D]">{u.email}</div>
+                              <div className="text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">{u.email}</div>
                             </td>
-                            <td className="py-3 px-4 text-[#4D4D4D]">{u.company_name}</td>
+                            <td className="py-3 px-4 text-[#4D4D4D] dark:text-[#A7C4AE]">{u.company_name}</td>
                             <td className="py-3 px-4">
                               <select
                                 value={u.role}
                                 onChange={(e) => handleRoleChange(u, e.target.value as Role)}
-                                className="px-3 py-1 rounded-full border border-[#E6E6E6] bg-white text-[11px] font-bold text-[#0E3801]"
+                                className="px-3 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#142E19] text-[11px] font-bold text-[#0E3801] dark:text-[#F2F7F3]"
                               >
                                 {ALL_ROLES.map((r) => (
                                   <option key={r} value={r}>
@@ -604,19 +625,19 @@ export function DevControlPanelModal({
                             </td>
                             <td className="py-3 px-4">
                               {u.approval_status === 'PENDENTE' ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 font-bold text-[11px]">
                                   <Clock className="w-3 h-3" /> Pendente
                                 </span>
                               ) : u.approval_status === 'REJEITADO' ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[11px]">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 font-bold text-[11px]">
                                   <XCircle className="w-3 h-3" /> Rejeitado
                                 </span>
                               ) : u.active ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#99F90C]/30 text-[#0E3801] font-bold text-[11px]">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#99F90C]/30 dark:bg-[#99F90C]/20 text-[#0E3801] dark:text-[#99F90C] font-bold text-[11px]">
                                   <CheckCircle2 className="w-3 h-3" /> Ativo
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[11px]">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 font-bold text-[11px]">
                                   <Ban className="w-3 h-3" /> Inativo
                                 </span>
                               )}
@@ -630,13 +651,13 @@ export function DevControlPanelModal({
                                       placeholder="Nova senha"
                                       value={newPasswordValue}
                                       onChange={(e) => setNewPasswordValue(e.target.value)}
-                                      className="w-28 px-2.5 py-1 rounded-full border border-[#009C3B] text-[11px] focus:outline-none"
+                                      className="w-28 px-2.5 py-1 rounded-full border border-[#009C3B] dark:border-[#99F90C] bg-white dark:bg-[#08140B] text-[11px] text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#A7C4AE]/60 focus:outline-none"
                                     />
                                     <button
                                       type="button"
                                       disabled={savingPassword}
                                       onClick={() => handleSavePassword(u.id)}
-                                      className="px-2.5 py-1 rounded-full bg-[#009C3B] text-white text-[11px] font-bold cursor-pointer"
+                                      className="px-2.5 py-1 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-[11px] font-bold cursor-pointer"
                                     >
                                       Salvar
                                     </button>
@@ -646,7 +667,7 @@ export function DevControlPanelModal({
                                         setPasswordTargetId(null);
                                         setNewPasswordValue('');
                                       }}
-                                      className="px-2 py-1 rounded-full border border-[#E6E6E6] text-[11px] text-[#4D4D4D] cursor-pointer"
+                                      className="px-2 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#142E19] text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE] cursor-pointer"
                                     >
                                       Cancelar
                                     </button>
@@ -659,25 +680,27 @@ export function DevControlPanelModal({
                                       setNewPasswordValue('');
                                       clearFeedback();
                                     }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#E6E6E6] text-[11px] font-bold text-[#1A1A1A] hover:bg-slate-100 cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#142E19] text-[11px] font-bold text-[#1A1A1A] dark:text-[#F2F7F3] hover:bg-slate-100 dark:hover:bg-[#1a3a21] cursor-pointer"
                                   >
-                                    <KeyRound className="w-3 h-3 text-[#009C3B]" /> Trocar Senha
+                                    <KeyRound className="w-3 h-3 text-[#009C3B] dark:text-[#99F90C]" /> Trocar Senha
                                   </button>
                                 )}
 
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleActive(u)}
-                                  className="px-2.5 py-1 rounded-full border border-[#E6E6E6] text-[11px] font-bold text-[#4D4D4D] hover:bg-[#F5F5F5] cursor-pointer"
-                                >
-                                  {u.active ? 'Desativar' : 'Reativar'}
-                                </button>
+                                {!isSelf && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleActive(u)}
+                                    className="px-2.5 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#142E19] text-[11px] font-bold text-[#4D4D4D] dark:text-[#A7C4AE] hover:bg-[#F5F5F5] dark:hover:bg-[#1a3a21] cursor-pointer"
+                                  >
+                                    {u.active ? 'Desativar' : 'Reativar'}
+                                  </button>
+                                )}
 
                                 {!isSelf && (
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteUser(u)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-rose-200 text-[11px] font-bold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-rose-200 dark:border-rose-800 bg-white dark:bg-rose-950/40 text-[11px] font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/60 cursor-pointer"
                                     title="Excluir usuário"
                                   >
                                     <Trash2 className="w-3 h-3" /> Excluir
@@ -699,24 +722,24 @@ export function DevControlPanelModal({
           {activeTab === 'settings' && (
             <div className="space-y-5">
               {loadingSettings ? (
-                <div className="py-8 text-center text-xs text-[#4D4D4D]">Carregando configurações...</div>
+                <div className="py-8 text-center text-xs text-[#4D4D4D] dark:text-[#A7C4AE]">Carregando configurações...</div>
               ) : (
                 <form onSubmit={handleSaveSettings} className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="bg-[#F5F5F5] rounded-2xl p-4 border border-[#E6E6E6] space-y-2">
-                      <label className="block text-xs font-extrabold uppercase tracking-wider text-[#0E3801]">
+                    <div className="bg-[#F5F5F5] dark:bg-[#08140B] rounded-2xl p-4 border border-[#E6E6E6] dark:border-[#1D3B24] space-y-2">
+                      <label className="block text-xs font-extrabold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C]">
                         Nome do Sistema / Site
                       </label>
                       <input
                         required
                         value={settingsForm.site_name}
                         onChange={(e) => setSettingsForm({ ...settingsForm, site_name: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                        className="w-full px-3.5 py-2.5 rounded-full bg-white dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
                       />
                     </div>
 
-                    <div className="bg-[#F5F5F5] rounded-2xl p-4 border border-[#E6E6E6] space-y-2">
-                      <label className="block text-xs font-extrabold uppercase tracking-wider text-[#0E3801]">
+                    <div className="bg-[#F5F5F5] dark:bg-[#08140B] rounded-2xl p-4 border border-[#E6E6E6] dark:border-[#1D3B24] space-y-2">
+                      <label className="block text-xs font-extrabold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C]">
                         Nome do Remetente (SMTP)
                       </label>
                       <input
@@ -725,13 +748,13 @@ export function DevControlPanelModal({
                         onChange={(e) =>
                           setSettingsForm({ ...settingsForm, smtp_from_name: e.target.value })
                         }
-                        className="w-full px-3.5 py-2.5 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                        className="w-full px-3.5 py-2.5 rounded-full bg-white dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
                       />
                     </div>
                   </div>
 
-                  <div className="bg-[#F5F5F5] rounded-2xl p-4 border border-[#E6E6E6] space-y-2">
-                    <label className="block text-xs font-extrabold uppercase tracking-wider text-[#0E3801]">
+                  <div className="bg-[#F5F5F5] dark:bg-[#08140B] rounded-2xl p-4 border border-[#E6E6E6] dark:border-[#1D3B24] space-y-2">
+                    <label className="block text-xs font-extrabold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C]">
                       Banner de Aviso Global (exibido no topo do Dashboard quando preenchido)
                     </label>
                     <input
@@ -740,16 +763,16 @@ export function DevControlPanelModal({
                         setSettingsForm({ ...settingsForm, announcement_banner: e.target.value })
                       }
                       placeholder="Ex: Manutenção programada hoje às 19h. Deixe vazio para ocultar."
-                      className="w-full px-3.5 py-2.5 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                      className="w-full px-3.5 py-2.5 rounded-full bg-white dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#A7C4AE]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
                     />
                   </div>
 
-                  <div className="bg-[#F5F5F5] rounded-2xl p-4 border border-[#E6E6E6] flex items-center justify-between gap-4">
+                  <div className="bg-[#F5F5F5] dark:bg-[#08140B] rounded-2xl p-4 border border-[#E6E6E6] dark:border-[#1D3B24] flex items-center justify-between gap-4">
                     <div>
-                      <div className="text-xs font-extrabold text-[#1A1A1A]">
+                      <div className="text-xs font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3]">
                         Permitir Auto-Cadastro de Clientes na Tela de Login
                       </div>
-                      <div className="text-[11px] text-[#4D4D4D]">
+                      <div className="text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">
                         Quando desativado, apenas Gestores ou DEV podem criar contas de clientes.
                       </div>
                     </div>
@@ -761,22 +784,22 @@ export function DevControlPanelModal({
                           allow_client_registration: !settingsForm.allow_client_registration,
                         })
                       }
-                      className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-colors cursor-pointer ${
+                      className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-colors cursor-pointer shrink-0 ${
                         settingsForm.allow_client_registration
-                          ? 'bg-[#009C3B] text-white'
-                          : 'bg-slate-300 text-slate-700'
+                          ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white'
+                          : 'bg-slate-300 dark:bg-[#142E19] text-slate-700 dark:text-[#A7C4AE] border border-transparent dark:border-[#1D3B24]'
                       }`}
                     >
                       {settingsForm.allow_client_registration ? 'Ativado' : 'Desativado'}
                     </button>
                   </div>
 
-                  <div className="bg-white rounded-2xl p-4 border border-[#E6E6E6] flex flex-wrap items-center justify-between gap-3">
+                  <div className="bg-white dark:bg-[#08140B] rounded-2xl p-4 border border-[#E6E6E6] dark:border-[#1D3B24] flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
-                      <Mail className="w-5 h-5 text-[#009C3B]" />
+                      <Mail className="w-5 h-5 text-[#009C3B] dark:text-[#99F90C]" />
                       <div>
-                        <div className="text-xs font-bold text-[#1A1A1A]">Status do Servidor SMTP</div>
-                        <div className="text-[11px] text-[#4D4D4D]">
+                        <div className="text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">Status do Servidor SMTP</div>
+                        <div className="text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">
                           {smtpInfo.configured
                             ? `Configurado (${smtpInfo.host})`
                             : 'Modo Simulado (configure SMTP_HOST, SMTP_USER e SMTP_PASS no ambiente)'}
@@ -786,8 +809,8 @@ export function DevControlPanelModal({
                     <span
                       className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
                         smtpInfo.configured
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-amber-100 text-amber-800'
+                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                       }`}
                     >
                       {smtpInfo.configured ? 'SMTP Ativo' : 'Simulado'}
@@ -798,7 +821,7 @@ export function DevControlPanelModal({
                     <button
                       type="submit"
                       disabled={savingSettings}
-                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] dark:hover:bg-[#009C3B] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
                     >
                       <Save className="w-4 h-4" />
                       {savingSettings ? 'Salvando...' : 'Salvar Configurações'}
@@ -813,13 +836,13 @@ export function DevControlPanelModal({
           {activeTab === 'database' && (
             <div className="space-y-5">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0E3801]">
-                  <Activity className="w-4 h-4 text-[#009C3B]" /> Saúde do Sistema & Contagens ao Vivo
+                <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C]">
+                  <Activity className="w-4 h-4 text-[#009C3B] dark:text-[#99F90C]" /> Saúde do Sistema & Contagens ao Vivo
                 </div>
                 <button
                   type="button"
                   onClick={loadOverview}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E6E6E6] text-xs font-bold text-[#4D4D4D] hover:bg-[#F5F5F5] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#142E19] text-xs font-bold text-[#4D4D4D] dark:text-[#A7C4AE] hover:bg-[#F5F5F5] dark:hover:bg-[#1a3a21] cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${loadingOverview ? 'animate-spin' : ''}`} />
                   Atualizar

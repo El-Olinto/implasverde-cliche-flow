@@ -29,6 +29,7 @@ export interface User {
   approval_status?: ApprovalStatus;
   active: boolean;
   theme_preference?: 'light' | 'dark';
+  avatar_url?: string | null;
   created_at?: string;
 }
 

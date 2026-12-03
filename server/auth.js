@@ -46,6 +46,7 @@ function sanitizeUser(user) {
   return {
     ...safe,
     theme_preference: safe.theme_preference === 'dark' ? 'dark' : 'light',
+    avatar_url: safe.avatar_url || null,
   };
 }
 

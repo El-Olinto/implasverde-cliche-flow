@@ -49,6 +49,17 @@ const EmailNotificationsModal = lazy(() =>
 const DevControlPanelModal = lazy(() =>
   import('../components/DevControlPanelModal').then((m) => ({ default: m.DevControlPanelModal }))
 );
+const ProfileModal = lazy(() =>
+  import('../components/ProfileModal').then((m) => ({ default: m.ProfileModal }))
+);
+
+function getInitials(name?: string | null): string {
+  if (!name) return 'U';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 const ROLE_LABELS: Record<Role, string> = {
   COMERCIAL: 'Comercial',
@@ -188,8 +199,10 @@ export function DashboardPage() {
   const [showChatDrawer, setShowChatDrawer] = useState(false);
   const [showEmailsModal, setShowEmailsModal] = useState(false);
   const [showDevModal, setShowDevModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [announcementBanner, setAnnouncementBanner] = useState('');
+  const [ordersError, setOrdersError] = useState('');
   const [unreadChatCount, setUnreadChatCount] = useState(() => readUnreadCache(user?.id));
   const [pendingUsersCount, setPendingUsersCount] = useState(0);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
@@ -223,6 +236,7 @@ export function DashboardPage() {
       }
     }
     setLoading(true);
+    setOrdersError('');
     try {
       const res = await api.listOrders({
         role: roleFilter !== 'ALL' ? roleFilter : undefined,
@@ -232,6 +246,8 @@ export function DashboardPage() {
       if (!trimmedSearch) {
         writeOrdersCache(user?.id, roleFilter, res);
       }
+    } catch (err: any) {
+      setOrdersError(err?.message || 'Não foi possível carregar os pedidos.');
     } finally {
       setLoading(false);
     }
@@ -321,6 +337,29 @@ export function DashboardPage() {
               </button>
             )}
 
+            {user && (
+              <button
+                type="button"
+                onClick={() => setShowProfileModal(true)}
+                aria-label="Abrir perfil do usuário"
+                title={`${user.name} (${ROLE_LABELS[user.role]}) — Abrir Perfil`}
+                className="relative w-10 h-10 rounded-full border-2 border-[#009C3B]/40 dark:border-[#1D3B24] bg-[#F5F5F5] dark:bg-[#08140B] flex items-center justify-center cursor-pointer shrink-0"
+              >
+                {user.avatar_url ? (
+                  <img
+                    src={user.avatar_url}
+                    alt={user.name}
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="text-[11px] font-extrabold text-[#0E3801] dark:text-[#F2F7F3]">
+                    {getInitials(user.name)}
+                  </span>
+                )}
+                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#99F90C] border-2 border-white dark:border-[#0F2414]" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
@@ -334,15 +373,29 @@ export function DashboardPage() {
           {/* Desktop (>= md) full action bar */}
           <div className="hidden md:flex flex-wrap items-center gap-2.5">
             {user && (
-              <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F5F5F5] dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24]">
-                <div className="text-right leading-tight">
-                  <div className="text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">{user.name}</div>
-                  <div className="text-[10px] text-[#4D4D4D] dark:text-[#9DB8A3]">{user.company_name}</div>
-                </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#99F90C] text-[#0E3801] text-[10px] font-extrabold uppercase tracking-wider">
-                  {ROLE_LABELS[user.role]}
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={() => setShowProfileModal(true)}
+                title={`${user.name} (${ROLE_LABELS[user.role]}) — Abrir Perfil`}
+                aria-label="Abrir perfil do usuário"
+                className="relative w-10 h-10 rounded-full border-2 border-[#009C3B]/40 dark:border-[#1D3B24] hover:border-[#009C3B] dark:hover:border-[#99F90C] bg-[#F5F5F5] dark:bg-[#08140B] flex items-center justify-center transition-all cursor-pointer shrink-0 shadow-xs"
+              >
+                {user.avatar_url ? (
+                  <img
+                    src={user.avatar_url}
+                    alt={user.name}
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="text-xs font-extrabold text-[#0E3801] dark:text-[#F2F7F3]">
+                    {getInitials(user.name)}
+                  </span>
+                )}
+                <span
+                  className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#99F90C] border-2 border-white dark:border-[#0F2414]"
+                  title={ROLE_LABELS[user.role]}
+                />
+              </button>
             )}
 
             <button
@@ -530,6 +583,19 @@ export function DashboardPage() {
           <div className="flex items-center gap-3 px-4 sm:px-5 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-semibold shadow-xs">
             <Megaphone className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>{announcementBanner}</span>
+          </div>
+        )}
+
+        {ordersError && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold shadow-xs">
+            <span>{ordersError}</span>
+            <button
+              type="button"
+              onClick={loadOrders}
+              className="px-3.5 py-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+            >
+              Tentar novamente
+            </button>
           </div>
         )}
 
@@ -731,6 +797,10 @@ export function DashboardPage() {
             onSettingsUpdated={(s) => setAnnouncementBanner(s.announcement_banner || '')}
             onUsersUpdated={loadPendingUsersCount}
           />
+        )}
+
+        {showProfileModal && (
+          <ProfileModal onClose={() => setShowProfileModal(false)} />
         )}
       </Suspense>
     </div>

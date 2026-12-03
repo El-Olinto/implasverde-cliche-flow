@@ -22,6 +22,7 @@ function createSeedUsers() {
       approval_status: 'APROVADO',
       active: true,
       theme_preference: 'light',
+      avatar_url: null,
       created_at: now,
     },
   ];
@@ -78,6 +79,10 @@ function readDb() {
     }
     if (u.theme_preference === undefined) {
       u.theme_preference = 'light';
+      migrated = true;
+    }
+    if (u.avatar_url === undefined) {
+      u.avatar_url = null;
       migrated = true;
     }
   }

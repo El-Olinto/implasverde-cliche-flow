@@ -73,6 +73,17 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  uploadAvatar: (payload: { mimeType: string; dataBase64: string }) =>
+    request<{ ok: boolean; user: User }>('/api/auth/avatar', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteAvatar: () =>
+    request<{ ok: boolean; user: User }>('/api/auth/avatar', {
+      method: 'DELETE',
+    }),
+
   register: (payload: {
     name: string;
     email: string;
