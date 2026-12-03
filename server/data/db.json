@@ -1,0 +1,506 @@
+{
+  "users": [
+    {
+      "id": "usr_comercial_1",
+      "name": "Mariana Silva",
+      "email": "comercial@implasverde.ind.br",
+      "password_hash": "d72ea23d5e4c6e668b634f8c755bc89d:2d4fa575f8febba0dbc7f8c84a57508a7230b439f987424c77953e224e77c71be2a1007053801ff8cf6fca0dd7d828ad36f3455844786ca11f871a85c65061d3",
+      "role": "COMERCIAL",
+      "company_name": "Implasverde",
+      "active": true,
+      "created_at": "2026-12-03T12:43:33.984Z"
+    },
+    {
+      "id": "usr_design_1",
+      "name": "Fabricio Olinto",
+      "email": "fabricioguilherme445@gmail.com",
+      "password_hash": "d72ea23d5e4c6e668b634f8c755bc89d:2d4fa575f8febba0dbc7f8c84a57508a7230b439f987424c77953e224e77c71be2a1007053801ff8cf6fca0dd7d828ad36f3455844786ca11f871a85c65061d3",
+      "role": "DESIGN",
+      "company_name": "Implasverde",
+      "active": true,
+      "created_at": "2026-12-03T12:43:33.984Z"
+    },
+    {
+      "id": "usr_cliente_1",
+      "name": "João Mendes",
+      "email": "compras@verdevale.com.br",
+      "password_hash": "d72ea23d5e4c6e668b634f8c755bc89d:2d4fa575f8febba0dbc7f8c84a57508a7230b439f987424c77953e224e77c71be2a1007053801ff8cf6fca0dd7d828ad36f3455844786ca11f871a85c65061d3",
+      "role": "CLIENTE",
+      "company_name": "Supermercado Verde Vale",
+      "active": true,
+      "created_at": "2026-12-03T12:43:33.984Z"
+    },
+    {
+      "id": "usr_cliente_2",
+      "name": "Carla Souza",
+      "email": "contato@paodourado.com.br",
+      "password_hash": "d72ea23d5e4c6e668b634f8c755bc89d:2d4fa575f8febba0dbc7f8c84a57508a7230b439f987424c77953e224e77c71be2a1007053801ff8cf6fca0dd7d828ad36f3455844786ca11f871a85c65061d3",
+      "role": "CLIENTE",
+      "company_name": "Padaria Pão Dourado",
+      "active": true,
+      "created_at": "2026-12-03T12:43:33.984Z"
+    },
+    {
+      "id": "usr_clicheria_1",
+      "name": "Carlos Lima",
+      "email": "orcamentos@clicheriapaulista.com.br",
+      "password_hash": "d72ea23d5e4c6e668b634f8c755bc89d:2d4fa575f8febba0dbc7f8c84a57508a7230b439f987424c77953e224e77c71be2a1007053801ff8cf6fca0dd7d828ad36f3455844786ca11f871a85c65061d3",
+      "role": "CLICHERIA",
+      "company_name": "Clicheria Paulista",
+      "active": true,
+      "created_at": "2026-12-03T12:43:33.984Z"
+    },
+    {
+      "id": "usr_gestor_1",
+      "name": "Diretoria Implasverde",
+      "email": "gestor@implasverde.ind.br",
+      "password_hash": "d72ea23d5e4c6e668b634f8c755bc89d:2d4fa575f8febba0dbc7f8c84a57508a7230b439f987424c77953e224e77c71be2a1007053801ff8cf6fca0dd7d828ad36f3455844786ca11f871a85c65061d3",
+      "role": "GESTOR",
+      "company_name": "Implasverde",
+      "active": true,
+      "created_at": "2026-12-03T12:43:33.984Z"
+    }
+  ],
+  "sessions": [
+    {
+      "token": "tok_10e728fc36ebc0810c2843f4702ddaa5a8b789ebbcea6223",
+      "user_id": "usr_comercial_1",
+      "created_at": "2026-12-03T12:43:34.101Z",
+      "expires_at": "2026-12-10T12:43:34.101Z"
+    },
+    {
+      "token": "tok_74d53c44ca0c51901717dbfccfa28cf809943d93d6999b7b",
+      "user_id": "usr_design_1",
+      "created_at": "2026-12-03T12:43:34.174Z",
+      "expires_at": "2026-12-10T12:43:34.174Z"
+    },
+    {
+      "token": "tok_625f005ed9f31f04ffdfcf39d42ad7308fb204ead17124d6",
+      "user_id": "usr_cliente_1",
+      "created_at": "2026-12-03T12:43:34.247Z",
+      "expires_at": "2026-12-10T12:43:34.247Z"
+    },
+    {
+      "token": "tok_eb3e5aa28672c93b2cfea95fba4970402f38ee8c992070ce",
+      "user_id": "usr_cliente_2",
+      "created_at": "2026-12-03T12:43:34.309Z",
+      "expires_at": "2026-12-10T12:43:34.309Z"
+    },
+    {
+      "token": "tok_2f7bbf21520517beab21773e45f88e6cbb67fc530e374bf9",
+      "user_id": "usr_clicheria_1",
+      "created_at": "2026-12-03T12:43:34.373Z",
+      "expires_at": "2026-12-10T12:43:34.373Z"
+    },
+    {
+      "token": "tok_636aa39aac0a81767391153f2b815b06bccaf542c03f13b6",
+      "user_id": "usr_design_1",
+      "created_at": "2026-12-03T12:55:36.100Z",
+      "expires_at": "2026-12-10T12:55:36.100Z"
+    },
+    {
+      "token": "tok_f9755cdf77c652ca4231c47cf28c95b4e743966817f56311",
+      "user_id": "usr_design_1",
+      "created_at": "2026-12-03T13:06:49.723Z",
+      "expires_at": "2026-12-10T13:06:49.723Z"
+    },
+    {
+      "token": "tok_ffd9a52c48a40ac1bd5a50b6eec55189c89d0c71ba935e4c",
+      "user_id": "usr_design_1",
+      "created_at": "2026-12-03T13:07:38.778Z",
+      "expires_at": "2026-12-10T13:07:38.778Z"
+    },
+    {
+      "token": "tok_89fb2f6324afc6375ccee5af94be5d3e91eea17bd9475e44",
+      "user_id": "usr_cliente_1",
+      "created_at": "2026-12-03T13:07:38.873Z",
+      "expires_at": "2026-12-10T13:07:38.873Z"
+    },
+    {
+      "token": "tok_0b5af3f6b2375812620d177e138920499e21ea8c118728c9",
+      "user_id": "usr_cliente_2",
+      "created_at": "2026-12-03T13:07:38.991Z",
+      "expires_at": "2026-12-10T13:07:38.991Z"
+    },
+    {
+      "token": "tok_6183f27d8530948824e5d8ed83c845c9e9a77cf976b0677d",
+      "user_id": "usr_design_1",
+      "created_at": "2026-12-03T13:07:50.826Z",
+      "expires_at": "2026-12-10T13:07:50.826Z"
+    },
+    {
+      "token": "tok_3c36c88d37de6a87e41baad005ec0aa96becaf0755d07d06",
+      "user_id": "usr_cliente_1",
+      "created_at": "2026-12-03T13:07:50.914Z",
+      "expires_at": "2026-12-10T13:07:50.914Z"
+    },
+    {
+      "token": "tok_27be5027bb723d6755acd2cfcfa4b748cf527fa920ba7664",
+      "user_id": "usr_cliente_2",
+      "created_at": "2026-12-03T13:07:50.992Z",
+      "expires_at": "2026-12-10T13:07:50.992Z"
+    }
+  ],
+  "orders": [
+    {
+      "id": "ord_001",
+      "code": "IMP-2026-001",
+      "cliche_code": "IMP0001-452",
+      "client_name": "Supermercado Verde Vale",
+      "client_email": "compras@verdevale.com.br",
+      "client_phone": "5511998765432",
+      "client_user_id": "usr_cliente_1",
+      "created_by_user_id": "usr_comercial_1",
+      "commercial_owner": "Mariana Silva",
+      "bag_type": "Sacola Alça Camiseta",
+      "dimensions": "40x50 cm",
+      "material": "PEAD Virgem 0,04mm",
+      "print_colors": "2 cores (Verde Pantone 355C + Branco)",
+      "quantity": 10000,
+      "notes": "Cliente precisa antes da reinauguração da loja matriz.",
+      "status": "AGUARDANDO_APROVACAO_ARTE",
+      "art_version": 1,
+      "art_url": "/api/assets/sample-art-1.svg",
+      "art_notes": "Logo centralizado frente e verso, telefone e Instagram no rodapé.",
+      "clicheria_name": "Clicheria Paulista",
+      "clicheria_email": "orcamentos@clicheriapaulista.com.br",
+      "quote_value_brl": null,
+      "quote_lead_time_days": null,
+      "quote_notes": "",
+      "delivery_tracking": "",
+      "client_token": "cli_verdevale_001",
+      "supplier_token": "sup_verdevale_001",
+      "created_at": "2026-12-03T08:43:33.984Z",
+      "updated_at": "2026-12-03T11:13:33.984Z"
+    },
+    {
+      "id": "ord_002",
+      "code": "IMP-2026-002",
+      "cliche_code": "IMP0001-453",
+      "client_name": "Padaria Pão Dourado",
+      "client_email": "contato@paodourado.com.br",
+      "client_phone": "5511987654321",
+      "client_user_id": "usr_cliente_2",
+      "created_by_user_id": "usr_comercial_1",
+      "commercial_owner": "Mariana Silva",
+      "bag_type": "Sacola Boca de Palhaço (Vazada)",
+      "dimensions": "30x40 cm",
+      "material": "PEBD Brilho 0,06mm",
+      "print_colors": "1 cor (Marrom Café Pantone 476C)",
+      "quantity": 5000,
+      "notes": "Sacola para pães especiais e encomendas.",
+      "status": "AGUARDANDO_ORCAMENTO_CLICHERIA",
+      "art_version": 2,
+      "art_url": "/api/assets/sample-art-2.svg",
+      "art_notes": "Arte v2 aprovada com selo \"Desde 1998\" ampliado.",
+      "clicheria_name": "Clicheria Paulista",
+      "clicheria_email": "orcamentos@clicheriapaulista.com.br",
+      "quote_value_brl": null,
+      "quote_lead_time_days": null,
+      "quote_notes": "",
+      "delivery_tracking": "",
+      "client_token": "cli_paodourado_002",
+      "supplier_token": "sup_paodourado_002",
+      "created_at": "2026-12-02T12:43:33.984Z",
+      "updated_at": "2026-12-03T10:43:33.984Z"
+    },
+    {
+      "id": "ord_003",
+      "code": "IMP-2026-003",
+      "cliche_code": "IMP0001-454",
+      "client_name": "Farmácia Vida Plena",
+      "client_email": "gerencia@vidaplena.com.br",
+      "client_phone": "5511976543210",
+      "client_user_id": "usr_cliente_1",
+      "created_by_user_id": "usr_comercial_1",
+      "commercial_owner": "Mariana Silva",
+      "bag_type": "Sacola Alça Fita",
+      "dimensions": "25x35 cm",
+      "material": "PEAD Fosco 0,05mm",
+      "print_colors": "2 cores (Azul Royal + Verde Água)",
+      "quantity": 8000,
+      "notes": "Entrega parcelada se possível.",
+      "status": "ORCAMENTO_RECEBIDO",
+      "art_version": 1,
+      "art_url": "/api/assets/sample-art-3.svg",
+      "art_notes": "Arte institucional aprovada sem ressalvas.",
+      "clicheria_name": "Matriz Flexo Clichês",
+      "clicheria_email": "vendas@matrizflexo.com.br",
+      "quote_value_brl": 540,
+      "quote_lead_time_days": 4,
+      "quote_notes": "Clichê fotopolímero 1.7mm alta definição, incluso montagem em camisa.",
+      "delivery_tracking": "",
+      "client_token": "cli_vidaplena_003",
+      "supplier_token": "sup_vidaplena_003",
+      "created_at": "2026-12-01T12:43:33.984Z",
+      "updated_at": "2026-12-03T11:58:33.984Z"
+    },
+    {
+      "id": "ord_004",
+      "code": "IMP-2026-004",
+      "cliche_code": "IMP0001-455",
+      "client_name": "Hortifruti Terra Boa",
+      "client_email": "pedidos@terraboa.com.br",
+      "client_phone": "5511965432109",
+      "client_user_id": null,
+      "created_by_user_id": "usr_comercial_1",
+      "commercial_owner": "Lucas (Comercial)",
+      "bag_type": "Sacola Alça Camiseta Reforçada",
+      "dimensions": "45x55 cm",
+      "material": "PEAD Reciclado Verde 0,05mm",
+      "print_colors": "1 cor (Branco)",
+      "quantity": 15000,
+      "notes": "Logo será enviado pelo WhatsApp caso precise vetorizar.",
+      "status": "PEDIDO_RECEBIDO",
+      "art_version": 1,
+      "art_url": "",
+      "art_notes": "",
+      "clicheria_name": "",
+      "clicheria_email": "",
+      "quote_value_brl": null,
+      "quote_lead_time_days": null,
+      "quote_notes": "",
+      "delivery_tracking": "",
+      "client_token": "cli_terraboa_004",
+      "supplier_token": "sup_terraboa_004",
+      "created_at": "2026-12-03T12:13:33.984Z",
+      "updated_at": "2026-12-03T12:13:33.984Z"
+    }
+  ],
+  "events": [
+    {
+      "id": "evt_seed_101",
+      "order_id": "ord_001",
+      "actor_role": "COMERCIAL",
+      "actor_name": "Mariana (Comercial)",
+      "from_status": null,
+      "to_status": "PEDIDO_RECEBIDO",
+      "comment": "Pedido cadastrado pelo Comercial.",
+      "created_at": "2026-12-03T08:43:33.984Z"
+    },
+    {
+      "id": "evt_seed_102",
+      "order_id": "ord_001",
+      "actor_role": "DESIGN",
+      "actor_name": "Fabricio (Design)",
+      "from_status": "PEDIDO_RECEBIDO",
+      "to_status": "EM_CRIACAO_ARTE",
+      "comment": "Assumido pelo Design para criação do layout v1.",
+      "created_at": "2026-12-03T09:43:33.984Z"
+    },
+    {
+      "id": "evt_seed_103",
+      "order_id": "ord_001",
+      "actor_role": "DESIGN",
+      "actor_name": "Fabricio (Design)",
+      "from_status": "EM_CRIACAO_ARTE",
+      "to_status": "AGUARDANDO_APROVACAO_ARTE",
+      "comment": "Arte v1 finalizada e link de aprovação gerado para o cliente.",
+      "created_at": "2026-12-03T11:13:33.984Z"
+    },
+    {
+      "id": "evt_seed_201",
+      "order_id": "ord_002",
+      "actor_role": "COMERCIAL",
+      "actor_name": "Rafael (Comercial)",
+      "from_status": null,
+      "to_status": "PEDIDO_RECEBIDO",
+      "comment": "Pedido cadastrado pelo Comercial.",
+      "created_at": "2026-12-02T12:43:33.984Z"
+    },
+    {
+      "id": "evt_seed_202",
+      "order_id": "ord_002",
+      "actor_role": "CLIENTE",
+      "actor_name": "Carlos (Pão Dourado)",
+      "from_status": "AGUARDANDO_APROVACAO_ARTE",
+      "to_status": "AJUSTE_ARTE_SOLICITADO",
+      "comment": "Aumentar o selo \"Desde 1998\" abaixo do logo.",
+      "created_at": "2026-12-03T02:43:33.984Z"
+    },
+    {
+      "id": "evt_seed_203",
+      "order_id": "ord_002",
+      "actor_role": "CLIENTE",
+      "actor_name": "Carlos (Pão Dourado)",
+      "from_status": "AGUARDANDO_APROVACAO_ARTE",
+      "to_status": "ARTE_APROVADA",
+      "comment": "Arte v2 aprovada pelo cliente via portal!",
+      "created_at": "2026-12-03T09:23:33.984Z"
+    },
+    {
+      "id": "evt_seed_204",
+      "order_id": "ord_002",
+      "actor_role": "DESIGN",
+      "actor_name": "Fabricio (Design)",
+      "from_status": "ARTE_APROVADA",
+      "to_status": "AGUARDANDO_ORCAMENTO_CLICHERIA",
+      "comment": "Solicitado orçamento à Clicheria Paulista.",
+      "created_at": "2026-12-03T10:43:33.984Z"
+    },
+    {
+      "id": "evt_seed_301",
+      "order_id": "ord_003",
+      "actor_role": "CLIENTE",
+      "actor_name": "Dra. Helena (Vida Plena)",
+      "from_status": "AGUARDANDO_APROVACAO_ARTE",
+      "to_status": "ARTE_APROVADA",
+      "comment": "Arte v1 aprovada.",
+      "created_at": "2026-12-03T07:43:33.984Z"
+    },
+    {
+      "id": "evt_seed_302",
+      "order_id": "ord_003",
+      "actor_role": "CLICHERIA",
+      "actor_name": "Matriz Flexo Clichês",
+      "from_status": "AGUARDANDO_ORCAMENTO_CLICHERIA",
+      "to_status": "ORCAMENTO_RECEBIDO",
+      "comment": "Orçamento enviado: R$ 540,00 com prazo de 4 dias úteis.",
+      "created_at": "2026-12-03T11:58:33.984Z"
+    },
+    {
+      "id": "evt_seed_401",
+      "order_id": "ord_004",
+      "actor_role": "COMERCIAL",
+      "actor_name": "Lucas (Comercial)",
+      "from_status": null,
+      "to_status": "PEDIDO_RECEBIDO",
+      "comment": "Novo pedido registrado pelo Comercial.",
+      "created_at": "2026-12-03T12:13:33.984Z"
+    }
+  ],
+  "chat_messages": [
+    {
+      "id": "msg_seed_001",
+      "type": "ORDER",
+      "order_id": "ord_001",
+      "thread_key": "order:ord_001",
+      "sender_id": "usr_comercial_1",
+      "sender_name": "Mariana Silva",
+      "sender_role": "COMERCIAL",
+      "recipient_id": null,
+      "text": "Oi Fabricio! Cliente Verde Vale pediu prioridade na arte v1 para a reinauguração.",
+      "read_by": [
+        "usr_comercial_1",
+        "usr_design_1"
+      ],
+      "created_at": "2026-12-03T10:16:49.651Z"
+    },
+    {
+      "id": "msg_seed_002",
+      "type": "ORDER",
+      "order_id": "ord_001",
+      "thread_key": "order:ord_001",
+      "sender_id": "usr_design_1",
+      "sender_name": "Fabricio Olinto",
+      "sender_role": "DESIGN",
+      "recipient_id": null,
+      "text": "Arte v1 finalizada e disponível para aprovação! Qualquer ajuste me avisem por aqui.",
+      "read_by": [
+        "usr_design_1",
+        "usr_comercial_1"
+      ],
+      "created_at": "2026-12-03T11:41:49.651Z"
+    },
+    {
+      "id": "msg_seed_003",
+      "type": "DIRECT",
+      "order_id": null,
+      "thread_key": "dm:usr_cliente_1:usr_design_1",
+      "sender_id": "usr_cliente_1",
+      "sender_name": "João Mendes",
+      "sender_role": "CLIENTE",
+      "recipient_id": "usr_design_1",
+      "text": "Olá Fabricio, estamos revisando o layout da sacola 40x50cm com a diretoria hoje à tarde.",
+      "read_by": [
+        "usr_cliente_1"
+      ],
+      "created_at": "2026-12-03T12:41:49.651Z"
+    },
+    {
+      "id": "msg_1796303209782_tgss",
+      "type": "ORDER",
+      "order_id": "ord_001",
+      "thread_key": "order:ord_001",
+      "sender_id": "usr_design_1",
+      "sender_name": "Fabricio Olinto",
+      "sender_role": "DESIGN",
+      "recipient_id": null,
+      "text": "Smoke test v3 chat + email!",
+      "read_by": [
+        "usr_design_1"
+      ],
+      "created_at": "2026-12-03T13:06:49.782Z"
+    },
+    {
+      "id": "msg_1796303271035_50yk",
+      "type": "ORDER",
+      "order_id": "ord_003",
+      "thread_key": "order:ord_003",
+      "sender_id": "usr_design_1",
+      "sender_name": "Fabricio Olinto",
+      "sender_role": "DESIGN",
+      "recipient_id": null,
+      "text": "QA v3 verification message",
+      "read_by": [
+        "usr_design_1",
+        "usr_cliente_1"
+      ],
+      "created_at": "2026-12-03T13:07:51.035Z"
+    }
+  ],
+  "email_logs": [
+    {
+      "id": "eml_seed_001",
+      "to": "fabricioguilherme445@gmail.com",
+      "to_name": "Fabricio Olinto",
+      "subject": "[Implasverde] Nova mensagem direta de João Mendes",
+      "body": "João Mendes (Supermercado Verde Vale) enviou uma mensagem:\n\n\"Olá Fabricio, estamos revisando o layout da sacola 40x50cm com a diretoria hoje à tarde.\"",
+      "order_id": null,
+      "order_code": null,
+      "triggered_by": "usr_cliente_1",
+      "status": "simulado_sem_smtp",
+      "error": null,
+      "created_at": "2026-12-03T12:41:49.651Z"
+    },
+    {
+      "id": "eml_1796303209782_ntzp",
+      "to": "compras@verdevale.com.br",
+      "to_name": "Supermercado Verde Vale",
+      "subject": "[Implasverde] Nova mensagem no pedido IMP-2026-001 (Supermercado Verde Vale)",
+      "body": "Fabricio Olinto (DESIGN) enviou uma mensagem no pedido IMP-2026-001 — Supermercado Verde Vale:\n\n\"Smoke test v3 chat + email!\"",
+      "order_id": "ord_001",
+      "order_code": "IMP-2026-001",
+      "triggered_by": "usr_design_1",
+      "status": "simulado_sem_smtp",
+      "error": null,
+      "created_at": "2026-12-03T13:06:49.782Z"
+    },
+    {
+      "id": "eml_1796303271036_azm3",
+      "to": "gerencia@vidaplena.com.br",
+      "to_name": "Farmácia Vida Plena",
+      "subject": "[Implasverde] Nova mensagem no pedido IMP-2026-003 (Farmácia Vida Plena)",
+      "body": "Fabricio Olinto (DESIGN) enviou uma mensagem no pedido IMP-2026-003 — Farmácia Vida Plena:\n\n\"QA v3 verification message\"",
+      "order_id": "ord_003",
+      "order_code": "IMP-2026-003",
+      "triggered_by": "usr_design_1",
+      "status": "simulado_sem_smtp",
+      "error": null,
+      "created_at": "2026-12-03T13:07:51.036Z"
+    },
+    {
+      "id": "eml_1796303271036_n9yh",
+      "to": "vendas@matrizflexo.com.br",
+      "to_name": "Matriz Flexo Clichês",
+      "subject": "[Implasverde] Nova mensagem no pedido IMP-2026-003 (Farmácia Vida Plena)",
+      "body": "Fabricio Olinto (DESIGN) enviou uma mensagem no pedido IMP-2026-003 — Farmácia Vida Plena:\n\n\"QA v3 verification message\"",
+      "order_id": "ord_003",
+      "order_code": "IMP-2026-003",
+      "triggered_by": "usr_design_1",
+      "status": "simulado_sem_smtp",
+      "error": null,
+      "created_at": "2026-12-03T13:07:51.036Z"
+    }
+  ]
+}

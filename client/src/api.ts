@@ -1,0 +1,171 @@
+import type {
+  AuthResponse,
+  ChatMessage,
+  ChatThreadsResponse,
+  EmailLog,
+  Order,
+  OrderDetailResponse,
+  OrdersListResponse,
+  Role,
+  User,
+} from './types';
+
+const TOKEN_KEY = 'implasverde_token';
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token: string | null) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+async function request<T>(url: string, options?: RequestInit): Promise<T> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((options?.headers as Record<string, string>) || {}),
+  };
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(url, {
+    ...options,
+    headers,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Erro HTTP ${res.status}`);
+  }
+  return data as T;
+}
+
+export const api = {
+  login: (email: string, password: string) =>
+    request<AuthResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+
+  logout: () =>
+    request<{ ok: boolean }>('/api/auth/logout', {
+      method: 'POST',
+    }),
+
+  me: () => request<{ user: User }>('/api/auth/me'),
+
+  register: (payload: {
+    name: string;
+    email: string;
+    password: string;
+    company_name?: string;
+  }) =>
+    request<AuthResponse>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listUsers: () => request<{ users: User[] }>('/api/users'),
+
+  createUser: (payload: {
+    name: string;
+    email: string;
+    password: string;
+    role: Role;
+    company_name: string;
+  }) =>
+    request<{ user: User }>('/api/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateUser: (
+    id: string,
+    payload: Partial<Pick<User, 'name' | 'role' | 'company_name' | 'active'>>
+  ) =>
+    request<{ user: User }>(`/api/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  listOrders: (params?: { status?: string; search?: string; role?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.search) qs.set('search', params.search);
+    if (params?.role) qs.set('role', params.role);
+    const q = qs.toString();
+    return request<OrdersListResponse>(`/api/orders${q ? `?${q}` : ''}`);
+  },
+
+  createOrder: (payload: Partial<Order>) =>
+    request<{ order: Order }>('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getOrder: (id: string) => request<OrderDetailResponse>(`/api/orders/${id}`),
+
+  transitionOrder: (id: string, payload: Record<string, unknown>) =>
+    request<{ order: Order }>(`/api/orders/${id}/transition`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  getClientPortal: (token: string) =>
+    request<{ order: Order; events: any[]; statusMeta: any }>(`/api/public/client/${token}`),
+
+  respondClientPortal: (
+    token: string,
+    payload: { action: 'APPROVE' | 'REJECT'; actor_name: string; comment?: string }
+  ) =>
+    request<{ order: Order }>(`/api/public/client/${token}/respond`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getSupplierPortal: (token: string) =>
+    request<{ order: Order; events: any[]; statusMeta: any }>(`/api/public/supplier/${token}`),
+
+  respondSupplierPortal: (token: string, payload: Record<string, unknown>) =>
+    request<{ order: Order }>(`/api/public/supplier/${token}/respond`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getChatThreads: () => request<ChatThreadsResponse>('/api/chat/threads'),
+
+  getChatMessages: (params: { orderId?: string; peerId?: string }) => {
+    const qs = new URLSearchParams();
+    if (params.orderId) qs.set('orderId', params.orderId);
+    if (params.peerId) qs.set('peerId', params.peerId);
+    return request<{ messages: ChatMessage[] }>(`/api/chat/messages?${qs.toString()}`);
+  },
+
+  sendChatMessage: (payload: { orderId?: string; peerId?: string; text: string }) =>
+    request<{ message: ChatMessage; emailLogs: EmailLog[] }>('/api/chat/messages', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getEmailNotifications: () => request<{ emails: EmailLog[] }>('/api/notifications/emails'),
+};
+
+export function formatBRL(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—';
+  return Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}

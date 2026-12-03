@@ -1,0 +1,169 @@
+export type Role = 'COMERCIAL' | 'DESIGN' | 'CLIENTE' | 'CLICHERIA' | 'GESTOR';
+
+export type OrderStatus =
+  | 'PEDIDO_RECEBIDO'
+  | 'EM_CRIACAO_ARTE'
+  | 'AGUARDANDO_APROVACAO_ARTE'
+  | 'AJUSTE_ARTE_SOLICITADO'
+  | 'ARTE_APROVADA'
+  | 'AGUARDANDO_ORCAMENTO_CLICHERIA'
+  | 'ORCAMENTO_RECEBIDO'
+  | 'AGUARDANDO_APROVACAO_ORCAMENTO'
+  | 'ORCAMENTO_RECUSADO'
+  | 'ORCAMENTO_APROVADO'
+  | 'EM_PRODUCAO_CLICHE'
+  | 'CLICHE_ENTREGUE'
+  | 'CANCELADO';
+
+export type ActorRole = Role;
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  company_name: string;
+  active: boolean;
+  created_at?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+}
+
+export interface StatusMetaItem {
+  key: OrderStatus;
+  step: number;
+  label: string;
+  shortLabel: string;
+  ownerRole: string;
+  stageGroup: string;
+  color: string;
+  description: string;
+}
+
+export interface Order {
+  id: string;
+  code: string;
+  cliche_code?: string;
+  client_name: string;
+  client_email: string;
+  client_phone: string;
+  client_user_id?: string | null;
+  created_by_user_id?: string | null;
+  commercial_owner: string;
+  bag_type: string;
+  dimensions: string;
+  material: string;
+  print_colors: string;
+  quantity: number;
+  notes: string;
+  status: OrderStatus;
+  art_version: number;
+  art_url: string;
+  art_notes: string;
+  clicheria_name: string;
+  clicheria_email: string;
+  quote_value_brl: number | null;
+  quote_lead_time_days: number | null;
+  quote_notes: string;
+  delivery_tracking: string;
+  client_token: string;
+  supplier_token: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrderEvent {
+  id: string;
+  order_id: string;
+  actor_role: ActorRole;
+  actor_name: string;
+  from_status: OrderStatus | null;
+  to_status: OrderStatus;
+  comment: string;
+  created_at: string;
+}
+
+export interface MessageDraft {
+  id: string;
+  targetRole: string;
+  targetLabel: string;
+  title: string;
+  subject: string;
+  body: string;
+  to: string;
+  phone: string;
+  link: string;
+  mailtoUrl: string;
+  whatsappUrl: string;
+}
+
+export interface OrderDetailResponse {
+  order: Order;
+  events: OrderEvent[];
+  drafts: MessageDraft[];
+  validTransitions: StatusMetaItem[];
+  statusMeta: Record<OrderStatus, StatusMetaItem>;
+}
+
+export interface OrdersListResponse {
+  orders: Order[];
+  counts: {
+    total: number;
+    byStatus: Record<string, number>;
+    byOwnerRole: Record<string, number>;
+  };
+  statusMeta: Record<OrderStatus, StatusMetaItem>;
+}
+
+export interface ChatMessage {
+  id: string;
+  type: 'ORDER' | 'DIRECT';
+  order_id: string | null;
+  thread_key: string;
+  sender_id: string;
+  sender_name: string;
+  sender_role: Role;
+  recipient_id: string | null;
+  text: string;
+  read_by: string[];
+  created_at: string;
+}
+
+export interface OrderChatThread {
+  order_id: string;
+  code: string;
+  cliche_code: string;
+  client_name: string;
+  status: OrderStatus;
+  last_message: ChatMessage | null;
+  unread_count: number;
+}
+
+export interface DirectChatThread {
+  peer: User;
+  last_message: ChatMessage | null;
+  unread_count: number;
+}
+
+export interface ChatThreadsResponse {
+  orderThreads: OrderChatThread[];
+  directThreads: DirectChatThread[];
+  totalUnread: number;
+}
+
+export interface EmailLog {
+  id: string;
+  to: string;
+  to_name: string;
+  subject: string;
+  body: string;
+  order_id: string | null;
+  order_code: string | null;
+  triggered_by: string | null;
+  status: 'simulado_sem_smtp' | 'enviado_smtp' | 'erro_smtp' | 'ignorado_sem_destinatario';
+  error: string | null;
+  created_at: string;
+}

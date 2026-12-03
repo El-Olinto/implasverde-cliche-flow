@@ -1,0 +1,962 @@
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const fs = require('fs');
+const { readDb, writeDb, generateToken, generateNextCode, generateNextClicheCode } = require('./store');
+const {
+  STATUSES,
+  STATUS_META,
+  VALID_TRANSITIONS,
+  validateAndApplyTransition,
+  generateDrafts,
+} = require('./workflow');
+const {
+  ROLES,
+  ALL_ROLES,
+  INTERNAL_ROLES,
+  CLICHERIA_VISIBLE_STATUSES,
+  hashPassword,
+  verifyPassword,
+  createSessionToken,
+  sanitizeUser,
+  canUserViewOrder,
+  canUserTransitionOrder,
+  canUsersDirectChat,
+} = require('./auth');
+const { sendNotificationEmail } = require('./mailer');
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+
+app.use(cors());
+app.use(express.json({ limit: '5mb' }));
+
+function requireAuth(req, res, next) {
+  const header = req.headers.authorization || '';
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    return res.status(401).json({ error: 'Autenticação obrigatória. Faça login para continuar.' });
+  }
+  const token = match[1].trim();
+  const db = readDb();
+  const session = db.sessions.find((s) => s.token === token);
+  if (!session) {
+    return res.status(401).json({ error: 'Sessão inválida ou expirada.' });
+  }
+  if (session.expires_at && new Date(session.expires_at).getTime() < Date.now()) {
+    db.sessions = db.sessions.filter((s) => s.token !== token);
+    writeDb(db);
+    return res.status(401).json({ error: 'Sessão expirada. Faça login novamente.' });
+  }
+  const user = db.users.find((u) => u.id === session.user_id);
+  if (!user || !user.active) {
+    return res.status(401).json({ error: 'Usuário inativo ou não encontrado.' });
+  }
+  req.user = sanitizeUser(user);
+  req.sessionToken = token;
+  next();
+}
+
+function requireRole(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user || !allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        error: 'Acesso negado: seu perfil não possui permissão para esta operação.',
+      });
+    }
+    next();
+  };
+}
+
+function getFrontendBaseUrl(req) {
+  const origin = req.headers.origin;
+  if (origin) return origin;
+  const distPath = path.join(__dirname, '..', 'client', 'dist');
+  if (fs.existsSync(distPath) && process.env.NODE_ENV === 'production') {
+    return `${req.protocol}://${req.get('host')}`;
+  }
+  return 'http://localhost:5173';
+}
+
+function renderBagSvg({ title, subtitle, bagColor, inkColor, accentColor, tag }) {
+  const safeTitle = String(title || 'IMPLASVERDE').replace(/[<>&"]/g, '');
+  const safeSub = String(subtitle || 'Embalagens Sustentáveis').replace(/[<>&"]/g, '');
+  const safeTag = String(tag || 'LAYOUT APROVADO').replace(/[<>&"]/g, '');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 480" width="420" height="480">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+  <rect width="420" height="480" fill="url(#bg)"/>
+  <g filter="url(#shadow)">
+    <!-- Bag body with camiseta handles -->
+    <path d="M95,70 L145,70 L145,140 C145,175 275,175 275,140 L275,70 L325,70 L345,145 L345,420 C345,432 335,442 323,442 L97,442 C85,442 75,432 75,420 L75,145 Z"
+          fill="${bagColor}" stroke="#cbd5e1" stroke-width="2"/>
+  </g>
+  <!-- Print area guide -->
+  <rect x="105" y="195" width="210" height="190" rx="8" fill="none" stroke="${inkColor}" stroke-opacity="0.2" stroke-dasharray="5 5"/>
+  <!-- Brand emblem -->
+  <circle cx="210" cy="245" r="34" fill="${inkColor}" fill-opacity="0.12" stroke="${inkColor}" stroke-width="2.5"/>
+  <path d="M196,247 Q210,222 224,247 Q210,262 196,247 Z" fill="${accentColor}"/>
+  <text x="210" y="308" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" fill="${inkColor}">${safeTitle}</text>
+  <text x="210" y="330" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="${inkColor}" fill-opacity="0.8">${safeSub}</text>
+  <rect x="145" y="348" width="130" height="22" rx="11" fill="${inkColor}"/>
+  <text x="210" y="363" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="#ffffff">${safeTag}</text>
+  <text x="210" y="466" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#64748b">Simulação de Impressão — Implasverde</text>
+</svg>`;
+}
+
+app.get('/api/assets/:name', (req, res) => {
+  const { name } = req.params;
+  const presets = {
+    'sample-art-1.svg': {
+      title: 'VERDE VALE',
+      subtitle: 'Supermercado & Hortifruti',
+      bagColor: '#ffffff',
+      inkColor: '#15803d',
+      accentColor: '#22c55e',
+      tag: '40x50cm • 2 CORES',
+    },
+    'sample-art-2.svg': {
+      title: 'PÃO DOURADO',
+      subtitle: 'Padaria Artesanal • Desde 1998',
+      bagColor: '#fef3c7',
+      inkColor: '#78350f',
+      accentColor: '#d97706',
+      tag: '30x40cm • 1 COR',
+    },
+    'sample-art-3.svg': {
+      title: 'VIDA PLENA',
+      subtitle: 'Farmácia & Manipulação',
+      bagColor: '#f8fafc',
+      inkColor: '#1d4ed8',
+      accentColor: '#10b981',
+      tag: '25x35cm • 2 CORES',
+    },
+  };
+
+  const preset = presets[name] || {
+    title: req.query.title || 'SUA MARCA AQUI',
+    subtitle: req.query.subtitle || 'Sacola Personalizada Implasverde',
+    bagColor: '#ffffff',
+    inkColor: '#047857',
+    accentColor: '#10b981',
+    tag: req.query.tag || 'PREVIEW DE ARTE',
+  };
+
+  res.setHeader('Content-Type', 'image/svg+xml');
+  res.send(renderBagSvg(preset));
+});
+
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '3.0.0', timestamp: new Date().toISOString() });
+});
+
+// ==================== AUTENTICAÇÃO (/api/auth) ====================
+
+app.post('/api/auth/login', (req, res) => {
+  const { email, password } = req.body || {};
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!normalizedEmail || !password) {
+    return res.status(400).json({ error: 'Informe e-mail e senha.' });
+  }
+
+  const db = readDb();
+  const user = db.users.find((u) => u.email.toLowerCase() === normalizedEmail);
+  if (!user || !verifyPassword(password, user.password_hash)) {
+    return res.status(401).json({ error: 'E-mail ou senha inválidos.' });
+  }
+  if (!user.active) {
+    return res.status(401).json({ error: 'Conta desativada. Contate o Gestor.' });
+  }
+
+  const token = createSessionToken();
+  const now = new Date();
+  const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  db.sessions.push({
+    token,
+    user_id: user.id,
+    created_at: now.toISOString(),
+    expires_at: expires.toISOString(),
+  });
+  writeDb(db);
+
+  res.json({ token, user: sanitizeUser(user) });
+});
+
+app.post('/api/auth/logout', requireAuth, (req, res) => {
+  const db = readDb();
+  db.sessions = db.sessions.filter((s) => s.token !== req.sessionToken);
+  writeDb(db);
+  res.json({ ok: true });
+});
+
+app.get('/api/auth/me', requireAuth, (req, res) => {
+  res.json({ user: req.user });
+});
+
+app.post('/api/auth/register', (req, res) => {
+  const { name, email, password, company_name } = req.body || {};
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!String(name || '').trim() || !normalizedEmail || !password) {
+    return res.status(400).json({ error: 'Informe nome, e-mail e senha.' });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return res.status(400).json({ error: 'Informe um e-mail válido.' });
+  }
+  if (String(password).length < 4) {
+    return res.status(400).json({ error: 'A senha deve ter pelo menos 4 caracteres.' });
+  }
+
+  const db = readDb();
+  if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+    return res.status(409).json({ error: 'Já existe uma conta com este e-mail.' });
+  }
+
+  const now = new Date();
+  const newUser = {
+    id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: String(name).trim(),
+    email: normalizedEmail,
+    password_hash: hashPassword(password),
+    role: ROLES.CLIENTE,
+    company_name: String(company_name || name).trim(),
+    active: true,
+    created_at: now.toISOString(),
+  };
+
+  // Vincula automaticamente pedidos existentes com o mesmo client_email
+  for (const ord of db.orders) {
+    if (!ord.client_user_id && ord.client_email && ord.client_email.toLowerCase() === normalizedEmail) {
+      ord.client_user_id = newUser.id;
+    }
+  }
+
+  const token = createSessionToken();
+  const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  db.users.push(newUser);
+  db.sessions.push({
+    token,
+    user_id: newUser.id,
+    created_at: now.toISOString(),
+    expires_at: expires.toISOString(),
+  });
+  writeDb(db);
+
+  res.status(201).json({ token, user: sanitizeUser(newUser) });
+});
+
+// ==================== GESTÃO DE USUÁRIOS (/api/users — Exclusivo GESTOR) ====================
+
+app.get('/api/users', requireAuth, requireRole(ROLES.GESTOR), (req, res) => {
+  const db = readDb();
+  res.json({ users: db.users.map(sanitizeUser) });
+});
+
+app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR), (req, res) => {
+  const { name, email, password, role, company_name } = req.body || {};
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!String(name || '').trim() || !normalizedEmail || !password || !role) {
+    return res.status(400).json({ error: 'Campos obrigatórios: name, email, password, role.' });
+  }
+  if (!ALL_ROLES.includes(role)) {
+    return res.status(400).json({ error: `Papel inválido: ${role}` });
+  }
+  const db = readDb();
+  if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+    return res.status(409).json({ error: 'Já existe um usuário com este e-mail.' });
+  }
+
+  const newUser = {
+    id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: String(name).trim(),
+    email: normalizedEmail,
+    password_hash: hashPassword(password),
+    role,
+    company_name: String(company_name || 'Implasverde').trim(),
+    active: true,
+    created_at: new Date().toISOString(),
+  };
+
+  db.users.push(newUser);
+  writeDb(db);
+  res.status(201).json({ user: sanitizeUser(newUser) });
+});
+
+app.patch('/api/users/:id', requireAuth, requireRole(ROLES.GESTOR), (req, res) => {
+  const db = readDb();
+  const idx = db.users.findIndex((u) => u.id === req.params.id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Usuário não encontrado.' });
+  }
+
+  const { name, role, company_name, active } = req.body || {};
+  if (role !== undefined) {
+    if (!ALL_ROLES.includes(role)) {
+      return res.status(400).json({ error: `Papel inválido: ${role}` });
+    }
+    db.users[idx].role = role;
+  }
+  if (name !== undefined && String(name).trim()) {
+    db.users[idx].name = String(name).trim();
+  }
+  if (company_name !== undefined) {
+    db.users[idx].company_name = String(company_name).trim();
+  }
+  if (typeof active === 'boolean') {
+    db.users[idx].active = active;
+    if (!active) {
+      db.sessions = db.sessions.filter((s) => s.user_id !== db.users[idx].id);
+    }
+  }
+
+  writeDb(db);
+  res.json({ user: sanitizeUser(db.users[idx]) });
+});
+
+// ==================== PEDIDOS (/api/orders — Protegido por RBAC) ====================
+
+app.get('/api/orders', requireAuth, (req, res) => {
+  const db = readDb();
+  const { status, search, role } = req.query;
+
+  // Isolamento por papel: só enxerga o que seu papel permite
+  const visibleOrders = db.orders
+    .filter((o) => canUserViewOrder(req.user, o))
+    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+
+  let filtered = [...visibleOrders];
+
+  if (status && status !== 'ALL') {
+    filtered = filtered.filter((o) => o.status === status);
+  }
+
+  if (role && role !== 'ALL') {
+    filtered = filtered.filter((o) => STATUS_META[o.status]?.ownerRole === role);
+  }
+
+  if (search) {
+    const q = String(search).toLowerCase().trim();
+    filtered = filtered.filter(
+      (o) =>
+        o.code.toLowerCase().includes(q) ||
+        (o.cliche_code || '').toLowerCase().includes(q) ||
+        o.client_name.toLowerCase().includes(q) ||
+        (o.clicheria_name || '').toLowerCase().includes(q) ||
+        o.bag_type.toLowerCase().includes(q)
+    );
+  }
+
+  const counts = {
+    total: visibleOrders.length,
+    byStatus: {},
+    byOwnerRole: {
+      COMERCIAL: 0,
+      DESIGN: 0,
+      CLIENTE: 0,
+      CLICHERIA: 0,
+      CONCLUIDO: 0,
+      CANCELADO: 0,
+    },
+  };
+
+  for (const ord of visibleOrders) {
+    counts.byStatus[ord.status] = (counts.byStatus[ord.status] || 0) + 1;
+    const ownerRole = STATUS_META[ord.status]?.ownerRole;
+    if (ownerRole && counts.byOwnerRole[ownerRole] !== undefined) {
+      counts.byOwnerRole[ownerRole] += 1;
+    }
+  }
+
+  res.json({
+    orders: filtered,
+    counts,
+    statusMeta: STATUS_META,
+  });
+});
+
+app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.GESTOR), (req, res) => {
+  const body = req.body || {};
+  const required = ['client_name', 'bag_type', 'dimensions', 'material', 'print_colors'];
+  for (const field of required) {
+    if (!String(body[field] || '').trim()) {
+      return res.status(400).json({ error: `Campo obrigatório ausente: ${field}` });
+    }
+  }
+
+  const db = readDb();
+  const now = new Date().toISOString();
+  const id = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const code = generateNextCode(db.orders);
+  const cliche_code = String(body.cliche_code || '').trim() || generateNextClicheCode(db.orders);
+  const clientEmail = String(body.client_email || '').trim().toLowerCase();
+
+  let matchedClientUserId = body.client_user_id || null;
+  if (!matchedClientUserId && clientEmail) {
+    const clientUser = db.users.find(
+      (u) => u.role === ROLES.CLIENTE && u.email.toLowerCase() === clientEmail
+    );
+    if (clientUser) {
+      matchedClientUserId = clientUser.id;
+    }
+  }
+
+  const newOrder = {
+    id,
+    code,
+    cliche_code,
+    client_name: String(body.client_name).trim(),
+    client_email: String(body.client_email || '').trim(),
+    client_phone: String(body.client_phone || '').trim(),
+    client_user_id: matchedClientUserId,
+    created_by_user_id: req.user.id,
+    commercial_owner: String(body.commercial_owner || req.user.name).trim(),
+    bag_type: String(body.bag_type).trim(),
+    dimensions: String(body.dimensions).trim(),
+    material: String(body.material).trim(),
+    print_colors: String(body.print_colors).trim(),
+    quantity: Number(body.quantity) || 5000,
+    notes: String(body.notes || '').trim(),
+    status: STATUSES.PEDIDO_RECEBIDO,
+    art_version: 1,
+    art_url: '',
+    art_notes: '',
+    clicheria_name: '',
+    clicheria_email: '',
+    quote_value_brl: null,
+    quote_lead_time_days: null,
+    quote_notes: '',
+    delivery_tracking: '',
+    client_token: generateToken('cli'),
+    supplier_token: generateToken('sup'),
+    created_at: now,
+    updated_at: now,
+  };
+
+  const initialEvent = {
+    id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    order_id: id,
+    actor_role: req.user.role,
+    actor_name: req.user.name,
+    from_status: null,
+    to_status: STATUSES.PEDIDO_RECEBIDO,
+    comment: 'Pedido cadastrado pelo Comercial.',
+    created_at: now,
+  };
+
+  db.orders.push(newOrder);
+  db.events.push(initialEvent);
+  writeDb(db);
+
+  res.status(201).json({ order: newOrder, event: initialEvent });
+});
+
+app.get('/api/orders/:id', requireAuth, (req, res) => {
+  const db = readDb();
+  const order = db.orders.find((o) => o.id === req.params.id || o.code === req.params.id);
+  if (!order) {
+    return res.status(404).json({ error: 'Pedido não encontrado.' });
+  }
+  if (!canUserViewOrder(req.user, order)) {
+    return res.status(403).json({ error: 'Acesso negado a este pedido.' });
+  }
+
+  const events = db.events
+    .filter((e) => e.order_id === order.id)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+  const baseUrl = getFrontendBaseUrl(req);
+  const canSeeDrafts = [ROLES.COMERCIAL, ROLES.DESIGN, ROLES.GESTOR].includes(req.user.role);
+  const drafts = canSeeDrafts ? generateDrafts(order, baseUrl) : [];
+  const validTransitions = (VALID_TRANSITIONS[order.status] || [])
+    .filter((st) => canUserTransitionOrder(req.user, order, st))
+    .map((st) => STATUS_META[st]);
+
+  res.json({
+    order,
+    events,
+    drafts,
+    validTransitions,
+    statusMeta: STATUS_META,
+  });
+});
+
+app.patch('/api/orders/:id/transition', requireAuth, (req, res) => {
+  const db = readDb();
+  const idx = db.orders.findIndex((o) => o.id === req.params.id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Pedido não encontrado.' });
+  }
+
+  const order = db.orders[idx];
+  const body = req.body || {};
+  const toStatus = body.to_status;
+
+  if (!canUserViewOrder(req.user, order) || !canUserTransitionOrder(req.user, order, toStatus)) {
+    return res.status(403).json({
+      error: `Perfil ${req.user.role} não tem permissão para mover este pedido para ${toStatus}.`,
+    });
+  }
+
+  // Deriva actor_role e actor_name sempre do usuário autenticado
+  const result = validateAndApplyTransition(order, {
+    ...body,
+    actor_role: req.user.role,
+    actor_name: req.user.name,
+  });
+  if (result.error) {
+    return res.status(400).json({ error: result.error });
+  }
+
+  db.orders[idx] = result.updatedOrder;
+  db.events.push(result.event);
+  writeDb(db);
+
+  const baseUrl = getFrontendBaseUrl(req);
+  const canSeeDrafts = [ROLES.COMERCIAL, ROLES.DESIGN, ROLES.GESTOR].includes(req.user.role);
+  res.json({
+    order: result.updatedOrder,
+    event: result.event,
+    drafts: canSeeDrafts ? generateDrafts(result.updatedOrder, baseUrl) : [],
+  });
+});
+
+// Portal Público do Cliente
+app.get('/api/public/client/:token', (req, res) => {
+  const db = readDb();
+  const order = db.orders.find((o) => o.client_token === req.params.token);
+  if (!order) {
+    return res.status(404).json({ error: 'Link de aprovação inválido ou expirado.' });
+  }
+
+  const events = db.events
+    .filter((e) => e.order_id === order.id)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+  res.json({
+    order: {
+      id: order.id,
+      code: order.code,
+      cliche_code: order.cliche_code,
+      client_name: order.client_name,
+      bag_type: order.bag_type,
+      dimensions: order.dimensions,
+      material: order.material,
+      print_colors: order.print_colors,
+      quantity: order.quantity,
+      status: order.status,
+      art_version: order.art_version,
+      art_url: order.art_url,
+      art_notes: order.art_notes,
+      quote_value_brl: order.quote_value_brl,
+      quote_lead_time_days: order.quote_lead_time_days,
+      quote_notes: order.quote_notes,
+      updated_at: order.updated_at,
+    },
+    events,
+    statusMeta: STATUS_META[order.status],
+  });
+});
+
+app.post('/api/public/client/:token/respond', (req, res) => {
+  const db = readDb();
+  const idx = db.orders.findIndex((o) => o.client_token === req.params.token);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Link de aprovação inválido.' });
+  }
+
+  const order = db.orders[idx];
+  const { action, actor_name, comment } = req.body || {};
+
+  let to_status = null;
+  if (order.status === STATUSES.AGUARDANDO_APROVACAO_ARTE) {
+    if (action === 'APPROVE') to_status = STATUSES.ARTE_APROVADA;
+    if (action === 'REJECT') to_status = STATUSES.AJUSTE_ARTE_SOLICITADO;
+  } else if (order.status === STATUSES.AGUARDANDO_APROVACAO_ORCAMENTO) {
+    if (action === 'APPROVE') to_status = STATUSES.ORCAMENTO_APROVADO;
+    if (action === 'REJECT') to_status = STATUSES.ORCAMENTO_RECUSADO;
+  }
+
+  if (!to_status) {
+    return res.status(400).json({
+      error: 'Este pedido não está aguardando resposta do cliente no momento.',
+    });
+  }
+
+  const result = validateAndApplyTransition(order, {
+    to_status,
+    actor_role: 'CLIENTE',
+    actor_name: actor_name || order.client_name,
+    comment:
+      comment ||
+      (action === 'APPROVE' ? 'Aprovado pelo cliente via Portal.' : ''),
+  });
+
+  if (result.error) {
+    return res.status(400).json({ error: result.error });
+  }
+
+  db.orders[idx] = result.updatedOrder;
+  db.events.push(result.event);
+  writeDb(db);
+
+  res.json({
+    order: result.updatedOrder,
+    event: result.event,
+    statusMeta: STATUS_META[result.updatedOrder.status],
+  });
+});
+
+// Portal Público da Clicheria
+app.get('/api/public/supplier/:token', (req, res) => {
+  const db = readDb();
+  const order = db.orders.find((o) => o.supplier_token === req.params.token);
+  if (!order) {
+    return res.status(404).json({ error: 'Link da clicheria inválido ou expirado.' });
+  }
+
+  const events = db.events
+    .filter((e) => e.order_id === order.id)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+  res.json({
+    order: {
+      id: order.id,
+      code: order.code,
+      cliche_code: order.cliche_code,
+      client_name: order.client_name,
+      clicheria_name: order.clicheria_name,
+      bag_type: order.bag_type,
+      dimensions: order.dimensions,
+      material: order.material,
+      print_colors: order.print_colors,
+      quantity: order.quantity,
+      status: order.status,
+      art_version: order.art_version,
+      art_url: order.art_url,
+      art_notes: order.art_notes,
+      quote_value_brl: order.quote_value_brl,
+      quote_lead_time_days: order.quote_lead_time_days,
+      quote_notes: order.quote_notes,
+      delivery_tracking: order.delivery_tracking,
+      updated_at: order.updated_at,
+    },
+    events,
+    statusMeta: STATUS_META[order.status],
+  });
+});
+
+app.post('/api/public/supplier/:token/respond', (req, res) => {
+  const db = readDb();
+  const idx = db.orders.findIndex((o) => o.supplier_token === req.params.token);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Link da clicheria inválido.' });
+  }
+
+  const order = db.orders[idx];
+  const { action, actor_name, quote_value_brl, quote_lead_time_days, quote_notes, delivery_tracking, comment } =
+    req.body || {};
+
+  let to_status = null;
+  if (order.status === STATUSES.AGUARDANDO_ORCAMENTO_CLICHERIA && action === 'SUBMIT_QUOTE') {
+    to_status = STATUSES.ORCAMENTO_RECEBIDO;
+  } else if (order.status === STATUSES.EM_PRODUCAO_CLICHE && action === 'MARK_DELIVERED') {
+    to_status = STATUSES.CLICHE_ENTREGUE;
+  }
+
+  if (!to_status) {
+    return res.status(400).json({
+      error: 'Ação não disponível para o status atual deste pedido.',
+    });
+  }
+
+  const defaultComment =
+    to_status === STATUSES.ORCAMENTO_RECEBIDO
+      ? `Orçamento enviado: R$ ${Number(quote_value_brl).toFixed(2)} • Prazo ${quote_lead_time_days} dias úteis.`
+      : `Clichê entregue/despachado${delivery_tracking ? `: ${delivery_tracking}` : '.'}`;
+
+  const result = validateAndApplyTransition(order, {
+    to_status,
+    actor_role: 'CLICHERIA',
+    actor_name: actor_name || order.clicheria_name || 'Clicheria',
+    comment: comment || defaultComment,
+    quote_value_brl,
+    quote_lead_time_days,
+    quote_notes,
+    delivery_tracking,
+  });
+
+  if (result.error) {
+    return res.status(400).json({ error: result.error });
+  }
+
+  db.orders[idx] = result.updatedOrder;
+  db.events.push(result.event);
+  writeDb(db);
+
+  res.json({
+    order: result.updatedOrder,
+    event: result.event,
+    statusMeta: STATUS_META[result.updatedOrder.status],
+  });
+});
+
+// ==================== CHAT INTERNO & NOTIFICAÇÕES POR E-MAIL ====================
+
+function getDirectThreadKey(userIdA, userIdB) {
+  return `dm:${[userIdA, userIdB].sort().join(':')}`;
+}
+
+app.get('/api/chat/threads', requireAuth, (req, res) => {
+  const db = readDb();
+  const messages = db.chat_messages || [];
+
+  const visibleOrders = db.orders
+    .filter((o) => canUserViewOrder(req.user, o))
+    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+
+  const orderThreads = visibleOrders.map((o) => {
+    const key = `order:${o.id}`;
+    const threadMsgs = messages
+      .filter((m) => m.thread_key === key)
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    const unread = threadMsgs.filter(
+      (m) => m.sender_id !== req.user.id && !(m.read_by || []).includes(req.user.id)
+    ).length;
+    return {
+      order_id: o.id,
+      code: o.code,
+      cliche_code: o.cliche_code || '',
+      client_name: o.client_name,
+      status: o.status,
+      last_message: threadMsgs[threadMsgs.length - 1] || null,
+      unread_count: unread,
+    };
+  });
+
+  const directPeers = db.users.filter((u) => canUsersDirectChat(req.user, u));
+  const directThreads = directPeers.map((peer) => {
+    const key = getDirectThreadKey(req.user.id, peer.id);
+    const threadMsgs = messages
+      .filter((m) => m.thread_key === key)
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    const unread = threadMsgs.filter(
+      (m) => m.sender_id !== req.user.id && !(m.read_by || []).includes(req.user.id)
+    ).length;
+    return {
+      peer: sanitizeUser(peer),
+      last_message: threadMsgs[threadMsgs.length - 1] || null,
+      unread_count: unread,
+    };
+  });
+
+  const totalUnread =
+    orderThreads.reduce((acc, t) => acc + t.unread_count, 0) +
+    directThreads.reduce((acc, t) => acc + t.unread_count, 0);
+
+  res.json({ orderThreads, directThreads, totalUnread });
+});
+
+app.get('/api/chat/messages', requireAuth, (req, res) => {
+  const { orderId, peerId } = req.query;
+  if (!orderId && !peerId) {
+    return res.status(400).json({ error: 'Informe orderId ou peerId.' });
+  }
+
+  const db = readDb();
+  let threadKey = '';
+
+  if (orderId) {
+    const order = db.orders.find((o) => o.id === String(orderId));
+    if (!order) {
+      return res.status(404).json({ error: 'Pedido não encontrado.' });
+    }
+    if (!canUserViewOrder(req.user, order)) {
+      return res.status(403).json({ error: 'Acesso negado ao chat deste pedido.' });
+    }
+    threadKey = `order:${order.id}`;
+  } else {
+    const peer = db.users.find((u) => u.id === String(peerId));
+    if (!peer) {
+      return res.status(404).json({ error: 'Usuário destinatário não encontrado.' });
+    }
+    if (!canUsersDirectChat(req.user, peer)) {
+      return res.status(403).json({ error: 'Você não tem permissão para conversar diretamente com este usuário.' });
+    }
+    threadKey = getDirectThreadKey(req.user.id, peer.id);
+  }
+
+  let markedRead = false;
+  const threadMessages = (db.chat_messages || [])
+    .filter((m) => m.thread_key === threadKey)
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+
+  for (const msg of threadMessages) {
+    if (!Array.isArray(msg.read_by)) msg.read_by = [];
+    if (!msg.read_by.includes(req.user.id)) {
+      msg.read_by.push(req.user.id);
+      markedRead = true;
+    }
+  }
+
+  if (markedRead) {
+    writeDb(db);
+  }
+
+  res.json({ messages: threadMessages });
+});
+
+app.post('/api/chat/messages', requireAuth, async (req, res) => {
+  const { orderId, peerId, text } = req.body || {};
+  const trimmedText = String(text || '').trim();
+  if (!trimmedText) {
+    return res.status(400).json({ error: 'A mensagem não pode estar vazia.' });
+  }
+  if (!orderId && !peerId) {
+    return res.status(400).json({ error: 'Informe orderId ou peerId.' });
+  }
+
+  const db = readDb();
+  const now = new Date().toISOString();
+  let threadKey = '';
+  let order = null;
+  let peer = null;
+
+  if (orderId) {
+    order = db.orders.find((o) => o.id === String(orderId));
+    if (!order) {
+      return res.status(404).json({ error: 'Pedido não encontrado.' });
+    }
+    if (!canUserViewOrder(req.user, order)) {
+      return res.status(403).json({ error: 'Acesso negado ao chat deste pedido.' });
+    }
+    threadKey = `order:${order.id}`;
+  } else {
+    peer = db.users.find((u) => u.id === String(peerId));
+    if (!peer) {
+      return res.status(404).json({ error: 'Usuário destinatário não encontrado.' });
+    }
+    if (!canUsersDirectChat(req.user, peer)) {
+      return res.status(403).json({ error: 'Você não tem permissão para conversar diretamente com este usuário.' });
+    }
+    threadKey = getDirectThreadKey(req.user.id, peer.id);
+  }
+
+  const newMessage = {
+    id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    type: order ? 'ORDER' : 'DIRECT',
+    order_id: order ? order.id : null,
+    thread_key: threadKey,
+    sender_id: req.user.id,
+    sender_name: req.user.name,
+    sender_role: req.user.role,
+    recipient_id: peer ? peer.id : null,
+    text: trimmedText,
+    read_by: [req.user.id],
+    created_at: now,
+  };
+
+  if (!Array.isArray(db.chat_messages)) db.chat_messages = [];
+  if (!Array.isArray(db.email_logs)) db.email_logs = [];
+  db.chat_messages.push(newMessage);
+
+  // Coleta destinatários para notificação por e-mail
+  const recipientsMap = new Map();
+  const addRecipient = (email, name) => {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean || clean === req.user.email.toLowerCase()) return;
+    if (!recipientsMap.has(clean)) {
+      recipientsMap.set(clean, { email: clean, name: name || clean });
+    }
+  };
+
+  if (peer) {
+    addRecipient(peer.email, peer.name);
+  } else if (order) {
+    if (req.user.role === ROLES.CLIENTE) {
+      for (const u of db.users) {
+        if (u.active && (u.role === ROLES.DESIGN || u.role === ROLES.COMERCIAL)) {
+          addRecipient(u.email, u.name);
+        }
+      }
+    } else if (req.user.role === ROLES.CLICHERIA) {
+      for (const u of db.users) {
+        if (u.active && (u.role === ROLES.DESIGN || u.role === ROLES.GESTOR)) {
+          addRecipient(u.email, u.name);
+        }
+      }
+    } else {
+      if (order.client_email) {
+        addRecipient(order.client_email, order.client_name);
+      }
+      if (order.clicheria_email && CLICHERIA_VISIBLE_STATUSES.includes(order.status)) {
+        addRecipient(order.clicheria_email, order.clicheria_name || 'Clicheria');
+      }
+    }
+  }
+
+  const subject = order
+    ? `[Implasverde] Nova mensagem no pedido ${order.code} (${order.client_name})`
+    : `[Implasverde] Nova mensagem direta de ${req.user.name}`;
+  const body = order
+    ? `${req.user.name} (${req.user.role}) enviou uma mensagem no pedido ${order.code} — ${order.client_name}:\n\n"${trimmedText}"`
+    : `${req.user.name} (${req.user.company_name || req.user.role}) enviou uma mensagem para você:\n\n"${trimmedText}"`;
+
+  const emailLogs = [];
+  for (const r of recipientsMap.values()) {
+    const log = await sendNotificationEmail({
+      to: r.email,
+      toName: r.name,
+      subject,
+      text: body,
+      orderId: order ? order.id : null,
+      orderCode: order ? order.code : null,
+      triggeredBy: req.user.id,
+    });
+    db.email_logs.push(log);
+    emailLogs.push(log);
+  }
+
+  writeDb(db);
+  res.status(201).json({ message: newMessage, emailLogs });
+});
+
+app.get('/api/notifications/emails', requireAuth, (req, res) => {
+  const db = readDb();
+  const logs = db.email_logs || [];
+  const isInternal = INTERNAL_ROLES.includes(req.user.role);
+  const myEmail = req.user.email.toLowerCase();
+
+  const visibleLogs = logs
+    .filter((l) => {
+      if (isInternal) return true;
+      return (
+        (l.to && l.to.toLowerCase() === myEmail) ||
+        l.triggered_by === req.user.id
+      );
+    })
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .slice(0, 60);
+
+  res.json({ emails: visibleLogs });
+});
+
+// Serve static Vite build if present
+const clientDist = path.join(__dirname, '..', 'client', 'dist');
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
+
+app.listen(PORT, () => {
+  console.log(`[Implasverde API] Rodando em http://localhost:${PORT}`);
+});

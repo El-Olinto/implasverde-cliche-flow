@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --implas-green: #009C3B;
+    --implas-green-bright: #00A63C;
+    --implas-green-hover: #078735;
+    --implas-forest: #0E3801;
+    --implas-dark: #064C26;
+    --implas-lime: #99F90C;
+    --implas-surface: #F5F5F5;
+    --implas-border: #E6E6E6;
+    --implas-text: #1A1A1A;
+    --implas-muted: #4D4D4D;
+  }
+
+  body {
+    font-family: 'Montserrat', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background-color: #F5F5F5;
+    color: #1A1A1A;
+  }
+}
+
+.implas-gradient {
+  background: linear-gradient(270deg, #009C3B 0%, #064C26 100%);
+}
