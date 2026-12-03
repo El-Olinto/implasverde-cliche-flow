@@ -23,7 +23,7 @@ const {
   canUserTransitionOrder,
   canUsersDirectChat,
 } = require('./auth');
-const { sendNotificationEmail } = require('./mailer');
+const { sendNotificationEmail, getSmtpConfig } = require('./mailer');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -171,7 +171,17 @@ app.get('/api/assets/:name', (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '3.0.0', timestamp: new Date().toISOString() });
+  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '4.0.0', timestamp: new Date().toISOString() });
+});
+
+app.get('/api/settings/public', (req, res) => {
+  const db = readDb();
+  const s = db.settings || {};
+  res.json({
+    site_name: s.site_name || 'Implasverde Clichê Flow',
+    announcement_banner: s.announcement_banner || '',
+    allow_client_registration: s.allow_client_registration !== false,
+  });
 });
 
 // ==================== AUTENTICAÇÃO (/api/auth) ====================
@@ -231,6 +241,9 @@ app.post('/api/auth/register', (req, res) => {
   }
 
   const db = readDb();
+  if (db.settings && db.settings.allow_client_registration === false) {
+    return res.status(403).json({ error: 'O cadastro público de clientes está desativado pelo administrador.' });
+  }
   if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
     return res.status(409).json({ error: 'Já existe uma conta com este e-mail.' });
   }
@@ -268,14 +281,14 @@ app.post('/api/auth/register', (req, res) => {
   res.status(201).json({ token, user: sanitizeUser(newUser) });
 });
 
-// ==================== GESTÃO DE USUÁRIOS (/api/users — Exclusivo GESTOR) ====================
+// ==================== GESTÃO DE USUÁRIOS (/api/users — GESTOR & DEV) ====================
 
-app.get('/api/users', requireAuth, requireRole(ROLES.GESTOR), (req, res) => {
+app.get('/api/users', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, res) => {
   const db = readDb();
   res.json({ users: db.users.map(sanitizeUser) });
 });
 
-app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR), (req, res) => {
+app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, res) => {
   const { name, email, password, role, company_name } = req.body || {};
   const normalizedEmail = String(email || '').trim().toLowerCase();
   if (!String(name || '').trim() || !normalizedEmail || !password || !role) {
@@ -283,6 +296,9 @@ app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR), (req, res) => {
   }
   if (!ALL_ROLES.includes(role)) {
     return res.status(400).json({ error: `Papel inválido: ${role}` });
+  }
+  if (role === ROLES.DEV && req.user.role !== ROLES.DEV) {
+    return res.status(403).json({ error: 'Apenas usuários DEV podem criar contas DEV.' });
   }
   const db = readDb();
   if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
@@ -305,7 +321,7 @@ app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR), (req, res) => {
   res.status(201).json({ user: sanitizeUser(newUser) });
 });
 
-app.patch('/api/users/:id', requireAuth, requireRole(ROLES.GESTOR), (req, res) => {
+app.patch('/api/users/:id', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, res) => {
   const db = readDb();
   const idx = db.users.findIndex((u) => u.id === req.params.id);
   if (idx === -1) {
@@ -316,6 +332,9 @@ app.patch('/api/users/:id', requireAuth, requireRole(ROLES.GESTOR), (req, res) =
   if (role !== undefined) {
     if (!ALL_ROLES.includes(role)) {
       return res.status(400).json({ error: `Papel inválido: ${role}` });
+    }
+    if ((role === ROLES.DEV || db.users[idx].role === ROLES.DEV) && req.user.role !== ROLES.DEV) {
+      return res.status(403).json({ error: 'Apenas usuários DEV podem alterar contas DEV.' });
     }
     db.users[idx].role = role;
   }
@@ -334,6 +353,122 @@ app.patch('/api/users/:id', requireAuth, requireRole(ROLES.GESTOR), (req, res) =
 
   writeDb(db);
   res.json({ user: sanitizeUser(db.users[idx]) });
+});
+
+app.patch('/api/users/:id/password', requireAuth, requireRole(ROLES.DEV), (req, res) => {
+  const { password } = req.body || {};
+  if (!password || String(password).length < 4) {
+    return res.status(400).json({ error: 'A nova senha deve ter pelo menos 4 caracteres.' });
+  }
+  const db = readDb();
+  const idx = db.users.findIndex((u) => u.id === req.params.id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Usuário não encontrado.' });
+  }
+  db.users[idx].password_hash = hashPassword(password);
+  writeDb(db);
+  res.json({ ok: true, user: sanitizeUser(db.users[idx]) });
+});
+
+app.delete('/api/users/:id', requireAuth, requireRole(ROLES.DEV), (req, res) => {
+  if (req.params.id === req.user.id) {
+    return res.status(400).json({ error: 'Você não pode excluir sua própria conta.' });
+  }
+  const db = readDb();
+  const idx = db.users.findIndex((u) => u.id === req.params.id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Usuário não encontrado.' });
+  }
+  db.users.splice(idx, 1);
+  db.sessions = db.sessions.filter((s) => s.user_id !== req.params.id);
+  writeDb(db);
+  res.json({ ok: true, deletedId: req.params.id });
+});
+
+// ==================== PAINEL DEV (/api/dev — Exclusivo DEV) ====================
+
+app.get('/api/dev/overview', requireAuth, requireRole(ROLES.DEV), (req, res) => {
+  const db = readDb();
+  const nowMs = Date.now();
+  const activeSessions = (db.sessions || []).filter(
+    (s) => !s.expires_at || new Date(s.expires_at).getTime() > nowMs
+  );
+  res.json({
+    counts: {
+      orders: (db.orders || []).length,
+      users: (db.users || []).length,
+      active_users: (db.users || []).filter((u) => u.active).length,
+      active_sessions: activeSessions.length,
+      chat_messages: (db.chat_messages || []).length,
+      email_logs: (db.email_logs || []).length,
+      events: (db.events || []).length,
+    },
+    uptime_seconds: Math.floor(process.uptime()),
+    node_version: process.version,
+    smtp_configured: Boolean(getSmtpConfig()),
+    smtp_host: process.env.SMTP_HOST || null,
+    smtp_from: process.env.SMTP_FROM || process.env.SMTP_USER || null,
+    version: '4.0.0',
+  });
+});
+
+app.get('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) => {
+  const db = readDb();
+  res.json({
+    settings: db.settings || {
+      site_name: 'Implasverde Clichê Flow',
+      announcement_banner: '',
+      allow_client_registration: true,
+      smtp_from_name: 'Implasverde Clichê Flow',
+    },
+    smtp_configured: Boolean(getSmtpConfig()),
+    smtp_host: process.env.SMTP_HOST || null,
+  });
+});
+
+app.patch('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) => {
+  const db = readDb();
+  const current = db.settings || {
+    site_name: 'Implasverde Clichê Flow',
+    announcement_banner: '',
+    allow_client_registration: true,
+    smtp_from_name: 'Implasverde Clichê Flow',
+  };
+  const { site_name, announcement_banner, allow_client_registration, smtp_from_name } = req.body || {};
+
+  if (site_name !== undefined && String(site_name).trim()) {
+    current.site_name = String(site_name).trim();
+  }
+  if (announcement_banner !== undefined) {
+    current.announcement_banner = String(announcement_banner).trim();
+  }
+  if (typeof allow_client_registration === 'boolean') {
+    current.allow_client_registration = allow_client_registration;
+  }
+  if (smtp_from_name !== undefined && String(smtp_from_name).trim()) {
+    current.smtp_from_name = String(smtp_from_name).trim();
+  }
+
+  db.settings = current;
+  writeDb(db);
+  res.json({ settings: db.settings });
+});
+
+app.get('/api/dev/backup', requireAuth, requireRole(ROLES.DEV), (req, res) => {
+  const db = readDb();
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="implasverde-backup-${dateStamp}.json"`);
+  res.send(JSON.stringify(db, null, 2));
+});
+
+app.post('/api/dev/sessions/revoke-all', requireAuth, requireRole(ROLES.DEV), (req, res) => {
+  const db = readDb();
+  const before = (db.sessions || []).length;
+  db.sessions = (db.sessions || []).filter((s) => s.token === req.sessionToken);
+  const revoked = Math.max(0, before - db.sessions.length);
+  writeDb(db);
+  res.json({ ok: true, revoked, remaining: db.sessions.length });
 });
 
 // ==================== PEDIDOS (/api/orders — Protegido por RBAC) ====================
@@ -397,7 +532,7 @@ app.get('/api/orders', requireAuth, (req, res) => {
   });
 });
 
-app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.GESTOR), (req, res) => {
+app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.GESTOR, ROLES.DEV), (req, res) => {
   const body = req.body || {};
   const required = ['client_name', 'bag_type', 'dimensions', 'material', 'print_colors'];
   for (const field of required) {
@@ -492,7 +627,7 @@ app.get('/api/orders/:id', requireAuth, (req, res) => {
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
   const baseUrl = getFrontendBaseUrl(req);
-  const canSeeDrafts = [ROLES.COMERCIAL, ROLES.DESIGN, ROLES.GESTOR].includes(req.user.role);
+  const canSeeDrafts = [ROLES.COMERCIAL, ROLES.DESIGN, ROLES.GESTOR, ROLES.DEV].includes(req.user.role);
   const drafts = canSeeDrafts ? generateDrafts(order, baseUrl) : [];
   const validTransitions = (VALID_TRANSITIONS[order.status] || [])
     .filter((st) => canUserTransitionOrder(req.user, order, st))
@@ -539,7 +674,7 @@ app.patch('/api/orders/:id/transition', requireAuth, (req, res) => {
   writeDb(db);
 
   const baseUrl = getFrontendBaseUrl(req);
-  const canSeeDrafts = [ROLES.COMERCIAL, ROLES.DESIGN, ROLES.GESTOR].includes(req.user.role);
+  const canSeeDrafts = [ROLES.COMERCIAL, ROLES.DESIGN, ROLES.GESTOR, ROLES.DEV].includes(req.user.role);
   res.json({
     order: result.updatedOrder,
     event: result.event,
@@ -560,7 +695,7 @@ const ALLOWED_ART_MIMES = {
 app.post(
   '/api/orders/:id/artwork',
   requireAuth,
-  requireRole(ROLES.DESIGN, ROLES.GESTOR),
+  requireRole(ROLES.DESIGN, ROLES.GESTOR, ROLES.DEV),
   (req, res) => {
     const db = readDb();
     const idx = db.orders.findIndex((o) => o.id === req.params.id);
@@ -730,7 +865,7 @@ app.post('/api/orders/:id/annotations', requireAuth, (req, res) => {
 app.patch(
   '/api/orders/:id/annotations/:annId',
   requireAuth,
-  requireRole(ROLES.DESIGN, ROLES.GESTOR),
+  requireRole(ROLES.DESIGN, ROLES.GESTOR, ROLES.DEV),
   (req, res) => {
     const db = readDb();
     const idx = db.orders.findIndex((o) => o.id === req.params.id);
@@ -1127,13 +1262,13 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
   } else if (order) {
     if (req.user.role === ROLES.CLIENTE) {
       for (const u of db.users) {
-        if (u.active && (u.role === ROLES.DESIGN || u.role === ROLES.COMERCIAL)) {
+        if (u.active && (u.role === ROLES.DESIGN || u.role === ROLES.DEV || u.role === ROLES.COMERCIAL)) {
           addRecipient(u.email, u.name);
         }
       }
     } else if (req.user.role === ROLES.CLICHERIA) {
       for (const u of db.users) {
-        if (u.active && (u.role === ROLES.DESIGN || u.role === ROLES.GESTOR)) {
+        if (u.active && (u.role === ROLES.DESIGN || u.role === ROLES.DEV || u.role === ROLES.GESTOR)) {
           addRecipient(u.email, u.name);
         }
       }
@@ -1164,6 +1299,7 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
       orderId: order ? order.id : null,
       orderCode: order ? order.code : null,
       triggeredBy: req.user.id,
+      fromName: db.settings?.smtp_from_name,
     });
     db.email_logs.push(log);
     emailLogs.push(log);

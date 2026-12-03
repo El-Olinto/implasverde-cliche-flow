@@ -1,4 +1,4 @@
-export type Role = 'COMERCIAL' | 'DESIGN' | 'CLIENTE' | 'CLICHERIA' | 'GESTOR';
+export type Role = 'COMERCIAL' | 'DESIGN' | 'CLIENTE' | 'CLICHERIA' | 'GESTOR' | 'DEV';
 
 export type OrderStatus =
   | 'PEDIDO_RECEBIDO'
@@ -209,4 +209,29 @@ export interface EmailLog {
   status: 'simulado_sem_smtp' | 'enviado_smtp' | 'erro_smtp' | 'ignorado_sem_destinatario';
   error: string | null;
   created_at: string;
+}
+
+export interface SiteSettings {
+  site_name: string;
+  announcement_banner: string;
+  allow_client_registration: boolean;
+  smtp_from_name: string;
+}
+
+export interface DevOverview {
+  counts: {
+    orders: number;
+    users: number;
+    active_users: number;
+    active_sessions: number;
+    chat_messages: number;
+    email_logs: number;
+    events: number;
+  };
+  uptime_seconds: number;
+  node_version: string;
+  smtp_configured: boolean;
+  smtp_host: string | null;
+  smtp_from: string | null;
+  version: string;
 }

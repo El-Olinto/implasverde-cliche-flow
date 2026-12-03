@@ -25,6 +25,7 @@ async function sendNotificationEmail({
   orderId = null,
   orderCode = null,
   triggeredBy = null,
+  fromName = null,
 }) {
   const now = new Date().toISOString();
   const logEntry = {
@@ -60,8 +61,9 @@ async function sendNotificationEmail({
       auth: smtp.auth,
     });
 
+    const senderName = String(fromName || 'Implasverde Clichê Flow').replace(/"/g, '');
     await transporter.sendMail({
-      from: `"Implasverde Clichê Flow" <${smtp.from}>`,
+      from: `"${senderName}" <${smtp.from}>`,
       to: logEntry.to,
       subject: logEntry.subject,
       text: logEntry.body,

@@ -39,7 +39,7 @@ export function ArtworkInspectorModal({
   onAnnotationsUpdated,
 }: ArtworkInspectorModalProps) {
   const { user } = useAuth();
-  const canResolve = user ? ['DESIGN', 'GESTOR'].includes(user.role) : false;
+  const canResolve = user ? ['DESIGN', 'GESTOR', 'DEV'].includes(user.role) : false;
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });

@@ -1,0 +1,761 @@
+import { useEffect, useState } from 'react';
+import {
+  X,
+  Terminal,
+  Users as UsersIcon,
+  Settings,
+  Database,
+  UserPlus,
+  KeyRound,
+  Trash2,
+  CheckCircle2,
+  Ban,
+  Download,
+  ShieldAlert,
+  Save,
+  RefreshCw,
+  Mail,
+  Activity,
+} from 'lucide-react';
+import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
+import type { DevOverview, Role, SiteSettings, User } from '../types';
+
+interface DevControlPanelModalProps {
+  onClose: () => void;
+  onSettingsUpdated?: (settings: SiteSettings) => void;
+}
+
+type TabId = 'users' | 'settings' | 'database';
+
+const ALL_ROLES: Role[] = ['COMERCIAL', 'DESIGN', 'CLIENTE', 'CLICHERIA', 'GESTOR', 'DEV'];
+
+function formatUptime(seconds: number): string {
+  const hrs = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = seconds % 60;
+  if (hrs > 0) return `${hrs}h ${mins}m ${secs}s`;
+  if (mins > 0) return `${mins}m ${secs}s`;
+  return `${secs}s`;
+}
+
+export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlPanelModalProps) {
+  const { user: currentUser } = useAuth();
+  const [activeTab, setActiveTab] = useState<TabId>('users');
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  // Tab 1: Users & Passwords
+  const [users, setUsers] = useState<User[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(true);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [newUserForm, setNewUserForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    role: 'COMERCIAL' as Role,
+    company_name: 'Implasverde',
+  });
+  const [passwordTargetId, setPasswordTargetId] = useState<string | null>(null);
+  const [newPasswordValue, setNewPasswordValue] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  // Tab 2: Site Settings
+  const [settingsForm, setSettingsForm] = useState<SiteSettings>({
+    site_name: 'Implasverde Clichê Flow',
+    announcement_banner: '',
+    allow_client_registration: true,
+    smtp_from_name: 'Implasverde Clichê Flow',
+  });
+  const [smtpInfo, setSmtpInfo] = useState<{ configured: boolean; host: string | null }>({
+    configured: false,
+    host: null,
+  });
+  const [loadingSettings, setLoadingSettings] = useState(true);
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  // Tab 3: Database, Sessions & Backup
+  const [overview, setOverview] = useState<DevOverview | null>(null);
+  const [loadingOverview, setLoadingOverview] = useState(true);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
+  const [revokingSessions, setRevokingSessions] = useState(false);
+
+  async function loadUsers() {
+    setLoadingUsers(true);
+    try {
+      const res = await api.listUsers();
+      setUsers(res.users);
+    } catch (err: any) {
+      setError(err.message || 'Erro ao carregar usuários.');
+    } finally {
+      setLoadingUsers(false);
+    }
+  }
+
+  async function loadSettings() {
+    setLoadingSettings(true);
+    try {
+      const res = await api.getDevSettings();
+      setSettingsForm(res.settings);
+      setSmtpInfo({ configured: res.smtp_configured, host: res.smtp_host });
+    } catch (err: any) {
+      setError(err.message || 'Erro ao carregar configurações.');
+    } finally {
+      setLoadingSettings(false);
+    }
+  }
+
+  async function loadOverview() {
+    setLoadingOverview(true);
+    try {
+      const res = await api.getDevOverview();
+      setOverview(res);
+    } catch (err: any) {
+      setError(err.message || 'Erro ao carregar métricas do sistema.');
+    } finally {
+      setLoadingOverview(false);
+    }
+  }
+
+  useEffect(() => {
+    loadUsers();
+    loadSettings();
+    loadOverview();
+  }, []);
+
+  function clearFeedback() {
+    setError('');
+    setSuccess('');
+  }
+
+  async function handleCreateUser(e: React.FormEvent) {
+    e.preventDefault();
+    clearFeedback();
+    setCreatingUser(true);
+    try {
+      await api.createUser(newUserForm);
+      setNewUserForm({
+        name: '',
+        email: '',
+        password: '',
+        role: 'COMERCIAL',
+        company_name: 'Implasverde',
+      });
+      setSuccess('Usuário criado com sucesso.');
+      await loadUsers();
+      await loadOverview();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao criar usuário.');
+    } finally {
+      setCreatingUser(false);
+    }
+  }
+
+  async function handleRoleChange(u: User, role: Role) {
+    clearFeedback();
+    try {
+      await api.updateUser(u.id, { role });
+      setSuccess(`Papel de ${u.name} atualizado para ${role}.`);
+      await loadUsers();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao alterar papel.');
+    }
+  }
+
+  async function handleToggleActive(u: User) {
+    clearFeedback();
+    try {
+      await api.updateUser(u.id, { active: !u.active });
+      setSuccess(`Usuário ${u.name} ${!u.active ? 'reativado' : 'desativado'}.`);
+      await loadUsers();
+      await loadOverview();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao atualizar status.');
+    }
+  }
+
+  async function handleSavePassword(userId: string) {
+    clearFeedback();
+    if (newPasswordValue.trim().length < 4) {
+      setError('A nova senha deve ter pelo menos 4 caracteres.');
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await api.changeUserPassword(userId, newPasswordValue.trim());
+      setPasswordTargetId(null);
+      setNewPasswordValue('');
+      setSuccess('Senha alterada com sucesso.');
+    } catch (err: any) {
+      setError(err.message || 'Erro ao alterar senha.');
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
+  async function handleDeleteUser(u: User) {
+    clearFeedback();
+    if (u.id === currentUser?.id) {
+      setError('Você não pode excluir sua própria conta.');
+      return;
+    }
+    if (!window.confirm(`Excluir permanentemente o usuário "${u.name}" (${u.email})?`)) {
+      return;
+    }
+    try {
+      await api.deleteUser(u.id);
+      setSuccess(`Usuário ${u.name} excluído.`);
+      await loadUsers();
+      await loadOverview();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao excluir usuário.');
+    }
+  }
+
+  async function handleSaveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    clearFeedback();
+    setSavingSettings(true);
+    try {
+      const res = await api.updateDevSettings(settingsForm);
+      setSettingsForm(res.settings);
+      onSettingsUpdated?.(res.settings);
+      setSuccess('Configurações do site salvas com sucesso.');
+    } catch (err: any) {
+      setError(err.message || 'Erro ao salvar configurações.');
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  async function handleDownloadBackup() {
+    clearFeedback();
+    setDownloadingBackup(true);
+    try {
+      const blob = await api.downloadDevBackup();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `implasverde-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setSuccess('Backup JSON gerado e baixado.');
+    } catch (err: any) {
+      setError(err.message || 'Erro ao baixar backup.');
+    } finally {
+      setDownloadingBackup(false);
+    }
+  }
+
+  async function handleRevokeOtherSessions() {
+    clearFeedback();
+    if (!window.confirm('Encerrar todas as outras sessões ativas no sistema?')) {
+      return;
+    }
+    setRevokingSessions(true);
+    try {
+      const res = await api.revokeOtherSessions();
+      setSuccess(`${res.revoked} outra(s) sessão(ões) encerrada(s).`);
+      await loadOverview();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao encerrar sessões.');
+    } finally {
+      setRevokingSessions(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E3801]/60 backdrop-blur-xs p-4">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col border border-[#E6E6E6] overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E6E6E6] bg-slate-900 text-white">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#99F90C] text-[#0E3801] flex items-center justify-center">
+              <Terminal className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-extrabold tracking-tight">Painel Dev — Super Admin</h2>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#99F90C] text-[#0E3801] text-[10px] font-extrabold uppercase tracking-wider">
+                  DEV + DESIGN
+                </span>
+              </div>
+              <p className="text-xs text-slate-300">
+                Controle total de usuários, senhas, configurações do site, sessões e backup.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-full text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex flex-wrap gap-2 px-6 py-3 bg-[#F5F5F5] border-b border-[#E6E6E6]">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('users');
+              clearFeedback();
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'users'
+                ? 'bg-[#009C3B] text-white shadow-xs'
+                : 'bg-white text-[#4D4D4D] border border-[#E6E6E6] hover:bg-slate-50'
+            }`}
+          >
+            <UsersIcon className="w-4 h-4" /> Usuários & Senhas
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('settings');
+              clearFeedback();
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'settings'
+                ? 'bg-[#009C3B] text-white shadow-xs'
+                : 'bg-white text-[#4D4D4D] border border-[#E6E6E6] hover:bg-slate-50'
+            }`}
+          >
+            <Settings className="w-4 h-4" /> Configurações do Site
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('database');
+              clearFeedback();
+              loadOverview();
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'database'
+                ? 'bg-[#009C3B] text-white shadow-xs'
+                : 'bg-white text-[#4D4D4D] border border-[#E6E6E6] hover:bg-slate-50'
+            }`}
+          >
+            <Database className="w-4 h-4" /> Banco, Sessões & Backup
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="p-6 overflow-y-auto space-y-5 flex-1">
+          {error && (
+            <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+              {error}
+            </div>
+          )}
+          {success && (
+            <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+              {success}
+            </div>
+          )}
+
+          {/* TAB 1: USUÁRIOS & SENHAS */}
+          {activeTab === 'users' && (
+            <div className="space-y-5">
+              <form
+                onSubmit={handleCreateUser}
+                className="bg-[#F5F5F5] rounded-2xl p-4 border border-[#E6E6E6] space-y-3"
+              >
+                <div className="text-xs font-extrabold uppercase tracking-wider text-[#0E3801] flex items-center gap-1.5">
+                  <UserPlus className="w-4 h-4 text-[#009C3B]" /> Criar Novo Usuário (Qualquer Papel)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                  <input
+                    required
+                    placeholder="Nome completo"
+                    value={newUserForm.name}
+                    onChange={(e) => setNewUserForm({ ...newUserForm, name: e.target.value })}
+                    className="px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                  />
+                  <input
+                    required
+                    type="email"
+                    placeholder="E-mail"
+                    value={newUserForm.email}
+                    onChange={(e) => setNewUserForm({ ...newUserForm, email: e.target.value })}
+                    className="px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                  />
+                  <input
+                    required
+                    type="password"
+                    placeholder="Senha inicial"
+                    value={newUserForm.password}
+                    onChange={(e) => setNewUserForm({ ...newUserForm, password: e.target.value })}
+                    className="px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                  />
+                  <select
+                    value={newUserForm.role}
+                    onChange={(e) => setNewUserForm({ ...newUserForm, role: e.target.value as Role })}
+                    className="px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                  >
+                    {ALL_ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    placeholder="Empresa"
+                    value={newUserForm.company_name}
+                    onChange={(e) => setNewUserForm({ ...newUserForm, company_name: e.target.value })}
+                    className="px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={creatingUser}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    {creatingUser ? 'Criando...' : 'Criar Usuário'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="border border-[#E6E6E6] rounded-2xl overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-[#F5F5F5] border-b border-[#E6E6E6] text-[#4D4D4D] uppercase tracking-wider font-bold">
+                      <th className="py-3 px-4">Usuário</th>
+                      <th className="py-3 px-4">Empresa</th>
+                      <th className="py-3 px-4">Papel</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Ações DEV</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E6E6E6]">
+                    {loadingUsers ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-[#4D4D4D]">
+                          Carregando usuários...
+                        </td>
+                      </tr>
+                    ) : (
+                      users.map((u) => {
+                        const isSelf = u.id === currentUser?.id;
+                        const isEditingPass = passwordTargetId === u.id;
+                        return (
+                          <tr key={u.id} className="hover:bg-[#F5F5F5]/60">
+                            <td className="py-3 px-4">
+                              <div className="font-bold text-[#1A1A1A]">
+                                {u.name} {isSelf && <span className="text-[10px] text-[#009C3B]">(Você)</span>}
+                              </div>
+                              <div className="text-[11px] text-[#4D4D4D]">{u.email}</div>
+                            </td>
+                            <td className="py-3 px-4 text-[#4D4D4D]">{u.company_name}</td>
+                            <td className="py-3 px-4">
+                              <select
+                                value={u.role}
+                                onChange={(e) => handleRoleChange(u, e.target.value as Role)}
+                                className="px-3 py-1 rounded-full border border-[#E6E6E6] bg-white text-[11px] font-bold text-[#0E3801]"
+                              >
+                                {ALL_ROLES.map((r) => (
+                                  <option key={r} value={r}>
+                                    {r}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td className="py-3 px-4">
+                              {u.active ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#99F90C]/30 text-[#0E3801] font-bold text-[11px]">
+                                  <CheckCircle2 className="w-3 h-3" /> Ativo
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[11px]">
+                                  <Ban className="w-3 h-3" /> Inativo
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                {isEditingPass ? (
+                                  <div className="flex items-center gap-1.5">
+                                    <input
+                                      type="password"
+                                      placeholder="Nova senha"
+                                      value={newPasswordValue}
+                                      onChange={(e) => setNewPasswordValue(e.target.value)}
+                                      className="w-28 px-2.5 py-1 rounded-full border border-[#009C3B] text-[11px] focus:outline-none"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={savingPassword}
+                                      onClick={() => handleSavePassword(u.id)}
+                                      className="px-2.5 py-1 rounded-full bg-[#009C3B] text-white text-[11px] font-bold cursor-pointer"
+                                    >
+                                      Salvar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setPasswordTargetId(null);
+                                        setNewPasswordValue('');
+                                      }}
+                                      className="px-2 py-1 rounded-full border border-[#E6E6E6] text-[11px] text-[#4D4D4D] cursor-pointer"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPasswordTargetId(u.id);
+                                      setNewPasswordValue('');
+                                      clearFeedback();
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#E6E6E6] text-[11px] font-bold text-[#1A1A1A] hover:bg-slate-100 cursor-pointer"
+                                  >
+                                    <KeyRound className="w-3 h-3 text-[#009C3B]" /> Trocar Senha
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleActive(u)}
+                                  className="px-2.5 py-1 rounded-full border border-[#E6E6E6] text-[11px] font-bold text-[#4D4D4D] hover:bg-[#F5F5F5] cursor-pointer"
+                                >
+                                  {u.active ? 'Desativar' : 'Reativar'}
+                                </button>
+
+                                {!isSelf && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteUser(u)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-rose-200 text-[11px] font-bold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                    title="Excluir usuário"
+                                  >
+                                    <Trash2 className="w-3 h-3" /> Excluir
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: CONFIGURAÇÕES DO SITE */}
+          {activeTab === 'settings' && (
+            <div className="space-y-5">
+              {loadingSettings ? (
+                <div className="py-8 text-center text-xs text-[#4D4D4D]">Carregando configurações...</div>
+              ) : (
+                <form onSubmit={handleSaveSettings} className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="bg-[#F5F5F5] rounded-2xl p-4 border border-[#E6E6E6] space-y-2">
+                      <label className="block text-xs font-extrabold uppercase tracking-wider text-[#0E3801]">
+                        Nome do Sistema / Site
+                      </label>
+                      <input
+                        required
+                        value={settingsForm.site_name}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, site_name: e.target.value })}
+                        className="w-full px-3.5 py-2.5 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                      />
+                    </div>
+
+                    <div className="bg-[#F5F5F5] rounded-2xl p-4 border border-[#E6E6E6] space-y-2">
+                      <label className="block text-xs font-extrabold uppercase tracking-wider text-[#0E3801]">
+                        Nome do Remetente (SMTP)
+                      </label>
+                      <input
+                        required
+                        value={settingsForm.smtp_from_name}
+                        onChange={(e) =>
+                          setSettingsForm({ ...settingsForm, smtp_from_name: e.target.value })
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bg-[#F5F5F5] rounded-2xl p-4 border border-[#E6E6E6] space-y-2">
+                    <label className="block text-xs font-extrabold uppercase tracking-wider text-[#0E3801]">
+                      Banner de Aviso Global (exibido no topo do Dashboard quando preenchido)
+                    </label>
+                    <input
+                      value={settingsForm.announcement_banner}
+                      onChange={(e) =>
+                        setSettingsForm({ ...settingsForm, announcement_banner: e.target.value })
+                      }
+                      placeholder="Ex: Manutenção programada hoje às 19h. Deixe vazio para ocultar."
+                      className="w-full px-3.5 py-2.5 rounded-full bg-white border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                    />
+                  </div>
+
+                  <div className="bg-[#F5F5F5] rounded-2xl p-4 border border-[#E6E6E6] flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-xs font-extrabold text-[#1A1A1A]">
+                        Permitir Auto-Cadastro de Clientes na Tela de Login
+                      </div>
+                      <div className="text-[11px] text-[#4D4D4D]">
+                        Quando desativado, apenas Gestores ou DEV podem criar contas de clientes.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettingsForm({
+                          ...settingsForm,
+                          allow_client_registration: !settingsForm.allow_client_registration,
+                        })
+                      }
+                      className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-colors cursor-pointer ${
+                        settingsForm.allow_client_registration
+                          ? 'bg-[#009C3B] text-white'
+                          : 'bg-slate-300 text-slate-700'
+                      }`}
+                    >
+                      {settingsForm.allow_client_registration ? 'Ativado' : 'Desativado'}
+                    </button>
+                  </div>
+
+                  <div className="bg-white rounded-2xl p-4 border border-[#E6E6E6] flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <Mail className="w-5 h-5 text-[#009C3B]" />
+                      <div>
+                        <div className="text-xs font-bold text-[#1A1A1A]">Status do Servidor SMTP</div>
+                        <div className="text-[11px] text-[#4D4D4D]">
+                          {smtpInfo.configured
+                            ? `Configurado (${smtpInfo.host})`
+                            : 'Modo Simulado (configure SMTP_HOST, SMTP_USER e SMTP_PASS no ambiente)'}
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
+                        smtpInfo.configured
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {smtpInfo.configured ? 'SMTP Ativo' : 'Simulado'}
+                    </span>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={savingSettings}
+                      className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                    >
+                      <Save className="w-4 h-4" />
+                      {savingSettings ? 'Salvando...' : 'Salvar Configurações'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: BANCO, SESSÕES & BACKUP */}
+          {activeTab === 'database' && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0E3801]">
+                  <Activity className="w-4 h-4 text-[#009C3B]" /> Saúde do Sistema & Contagens ao Vivo
+                </div>
+                <button
+                  type="button"
+                  onClick={loadOverview}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E6E6E6] text-xs font-bold text-[#4D4D4D] hover:bg-[#F5F5F5] cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingOverview ? 'animate-spin' : ''}`} />
+                  Atualizar
+                </button>
+              </div>
+
+              {overview && (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {[
+                      { label: 'Pedidos', value: overview.counts.orders },
+                      {
+                        label: 'Usuários (Ativos)',
+                        value: `${overview.counts.users} (${overview.counts.active_users})`,
+                      },
+                      { label: 'Sessões Ativas', value: overview.counts.active_sessions },
+                      { label: 'Mensagens no Chat', value: overview.counts.chat_messages },
+                      { label: 'Logs de E-mail', value: overview.counts.email_logs },
+                      { label: 'Eventos de Auditoria', value: overview.counts.events },
+                      { label: 'Uptime da API', value: formatUptime(overview.uptime_seconds) },
+                      { label: 'Runtime', value: `${overview.node_version} • v${overview.version}` },
+                    ].map((stat) => (
+                      <div
+                        key={stat.label}
+                        className="bg-[#F5F5F5] rounded-2xl p-3.5 border border-[#E6E6E6]"
+                      >
+                        <div className="text-[11px] font-semibold text-[#4D4D4D]">{stat.label}</div>
+                        <div className="text-lg font-extrabold text-[#1A1A1A] mt-0.5">{stat.value}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                    <div className="bg-white rounded-2xl p-5 border border-[#E6E6E6] flex flex-col justify-between gap-4">
+                      <div>
+                        <h3 className="text-sm font-extrabold text-[#1A1A1A] flex items-center gap-2">
+                          <Download className="w-4 h-4 text-[#009C3B]" /> Backup Completo (JSON)
+                        </h3>
+                        <p className="text-xs text-[#4D4D4D] mt-1">
+                          Baixe um snapshot completo do banco de dados (`db.json`) contendo pedidos,
+                          usuários, eventos, mensagens e configurações.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={downloadingBackup}
+                        onClick={handleDownloadBackup}
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                      >
+                        <Download className="w-4 h-4" />
+                        {downloadingBackup ? 'Gerando Backup...' : 'Baixar Backup JSON'}
+                      </button>
+                    </div>
+
+                    <div className="bg-white rounded-2xl p-5 border border-rose-200 flex flex-col justify-between gap-4">
+                      <div>
+                        <h3 className="text-sm font-extrabold text-rose-800 flex items-center gap-2">
+                          <ShieldAlert className="w-4 h-4 text-rose-600" /> Controle de Sessões
+                        </h3>
+                        <p className="text-xs text-[#4D4D4D] mt-1">
+                          Encerra imediatamente todas as outras sessões autenticadas, mantendo apenas
+                          a sua sessão atual conectada.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={revokingSessions}
+                        onClick={handleRevokeOtherSessions}
+                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                      >
+                        <ShieldAlert className="w-4 h-4" />
+                        {revokingSessions ? 'Encerrando...' : 'Encerrar outras sessões'}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

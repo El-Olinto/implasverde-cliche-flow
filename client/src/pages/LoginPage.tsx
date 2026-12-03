@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Mail, ArrowRight, ShieldCheck, Sparkles, Layers, CheckCircle2, UserPlus, Building2, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../api';
 import { ImplasverdeLogo } from '../components/ImplasverdeLogo';
 import type { Role } from '../types';
 
@@ -22,11 +23,11 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
     badgeClass: 'bg-emerald-50 text-[#064C26] border-[#009C3B]/30 hover:bg-[#009C3B] hover:text-white',
   },
   {
-    role: 'DESIGN',
-    label: 'Design',
+    role: 'DEV',
+    label: 'Dev + Design',
     sublabel: 'Fabricio Olinto',
     email: 'fabricioguilherme445@gmail.com',
-    badgeClass: 'bg-emerald-50 text-[#064C26] border-[#009C3B]/30 hover:bg-[#009C3B] hover:text-white',
+    badgeClass: 'bg-slate-900 text-[#99F90C] border-slate-900 hover:bg-slate-800',
   },
   {
     role: 'CLIENTE',
@@ -63,12 +64,20 @@ export function LoginPage() {
   const navigate = useNavigate();
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [allowRegistration, setAllowRegistration] = useState(true);
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    api
+      .getPublicSettings()
+      .then((s) => setAllowRegistration(s.allow_client_registration !== false))
+      .catch(() => {});
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -112,7 +121,7 @@ export function LoginPage() {
 
           <div className="space-y-4 max-w-xl">
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#99F90C] text-[#0E3801] text-xs font-extrabold uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" /> Plataforma Clichê Flow v3
+              <Sparkles className="w-3.5 h-3.5" /> Plataforma Clichê Flow v4
             </span>
             <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight">
               Gestão integrada de artes, aprovações e clichês em um só fluxo.
@@ -155,36 +164,38 @@ export function LoginPage() {
       {/* Right Login Card */}
       <div className="lg:col-span-6 flex items-center justify-center p-6 sm:p-10 lg:p-14">
         <div className="w-full max-w-md bg-white rounded-3xl border border-[#E6E6E6] shadow-xl p-7 sm:p-9 space-y-6">
-          <div className="flex items-center gap-2 p-1 rounded-full bg-[#F5F5F5] border border-[#E6E6E6]">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('login');
-                setError('');
-              }}
-              className={`flex-1 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                mode === 'login'
-                  ? 'bg-[#009C3B] text-white shadow-xs'
-                  : 'text-[#4D4D4D] hover:text-[#1A1A1A]'
-              }`}
-            >
-              Entrar
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('register');
-                setError('');
-              }}
-              className={`flex-1 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                mode === 'register'
-                  ? 'bg-[#009C3B] text-white shadow-xs'
-                  : 'text-[#4D4D4D] hover:text-[#1A1A1A]'
-              }`}
-            >
-              Criar conta (Cliente)
-            </button>
-          </div>
+          {allowRegistration && (
+            <div className="flex items-center gap-2 p-1 rounded-full bg-[#F5F5F5] border border-[#E6E6E6]">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError('');
+                }}
+                className={`flex-1 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  mode === 'login'
+                    ? 'bg-[#009C3B] text-white shadow-xs'
+                    : 'text-[#4D4D4D] hover:text-[#1A1A1A]'
+                }`}
+              >
+                Entrar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  setError('');
+                }}
+                className={`flex-1 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  mode === 'register'
+                    ? 'bg-[#009C3B] text-white shadow-xs'
+                    : 'text-[#4D4D4D] hover:text-[#1A1A1A]'
+                }`}
+              >
+                Criar conta (Cliente)
+              </button>
+            </div>
+          )}
 
           <div>
             <h2 className="text-2xl font-extrabold text-[#1A1A1A]">

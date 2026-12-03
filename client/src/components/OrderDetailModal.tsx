@@ -225,8 +225,8 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
   const clientPortalUrl = `${origin}/aprovacao/${order.client_token}`;
   const supplierPortalUrl = `${origin}/fornecedor/${order.supplier_token}`;
   const clicheLabel = `${order.client_name} ${order.dimensions}${order.cliche_code ? ` - ${order.cliche_code}` : ''}`;
-  const isInternal = user ? ['COMERCIAL', 'DESIGN', 'GESTOR'].includes(user.role) : false;
-  const canUploadArt = user ? ['DESIGN', 'GESTOR'].includes(user.role) : false;
+  const isInternal = user ? ['COMERCIAL', 'DESIGN', 'GESTOR', 'DEV'].includes(user.role) : false;
+  const canUploadArt = user ? ['DESIGN', 'GESTOR', 'DEV'].includes(user.role) : false;
   const openAnnotationsCount = (order.art_annotations || []).filter((a) => !a.resolved).length;
   const canTransition = (toStatus: OrderStatus) => validTransitions.some((t) => t.key === toStatus);
 

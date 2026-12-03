@@ -15,7 +15,7 @@
       "name": "Fabricio Olinto",
       "email": "fabricioguilherme445@gmail.com",
       "password_hash": "d72ea23d5e4c6e668b634f8c755bc89d:2d4fa575f8febba0dbc7f8c84a57508a7230b439f987424c77953e224e77c71be2a1007053801ff8cf6fca0dd7d828ad36f3455844786ca11f871a85c65061d3",
-      "role": "DESIGN",
+      "role": "DEV",
       "company_name": "Implasverde",
       "active": true,
       "created_at": "2026-12-03T12:43:33.984Z"
@@ -61,86 +61,7 @@
       "created_at": "2026-12-03T12:43:33.984Z"
     }
   ],
-  "sessions": [
-    {
-      "token": "tok_10e728fc36ebc0810c2843f4702ddaa5a8b789ebbcea6223",
-      "user_id": "usr_comercial_1",
-      "created_at": "2026-12-03T12:43:34.101Z",
-      "expires_at": "2026-12-10T12:43:34.101Z"
-    },
-    {
-      "token": "tok_74d53c44ca0c51901717dbfccfa28cf809943d93d6999b7b",
-      "user_id": "usr_design_1",
-      "created_at": "2026-12-03T12:43:34.174Z",
-      "expires_at": "2026-12-10T12:43:34.174Z"
-    },
-    {
-      "token": "tok_625f005ed9f31f04ffdfcf39d42ad7308fb204ead17124d6",
-      "user_id": "usr_cliente_1",
-      "created_at": "2026-12-03T12:43:34.247Z",
-      "expires_at": "2026-12-10T12:43:34.247Z"
-    },
-    {
-      "token": "tok_eb3e5aa28672c93b2cfea95fba4970402f38ee8c992070ce",
-      "user_id": "usr_cliente_2",
-      "created_at": "2026-12-03T12:43:34.309Z",
-      "expires_at": "2026-12-10T12:43:34.309Z"
-    },
-    {
-      "token": "tok_2f7bbf21520517beab21773e45f88e6cbb67fc530e374bf9",
-      "user_id": "usr_clicheria_1",
-      "created_at": "2026-12-03T12:43:34.373Z",
-      "expires_at": "2026-12-10T12:43:34.373Z"
-    },
-    {
-      "token": "tok_636aa39aac0a81767391153f2b815b06bccaf542c03f13b6",
-      "user_id": "usr_design_1",
-      "created_at": "2026-12-03T12:55:36.100Z",
-      "expires_at": "2026-12-10T12:55:36.100Z"
-    },
-    {
-      "token": "tok_f9755cdf77c652ca4231c47cf28c95b4e743966817f56311",
-      "user_id": "usr_design_1",
-      "created_at": "2026-12-03T13:06:49.723Z",
-      "expires_at": "2026-12-10T13:06:49.723Z"
-    },
-    {
-      "token": "tok_ffd9a52c48a40ac1bd5a50b6eec55189c89d0c71ba935e4c",
-      "user_id": "usr_design_1",
-      "created_at": "2026-12-03T13:07:38.778Z",
-      "expires_at": "2026-12-10T13:07:38.778Z"
-    },
-    {
-      "token": "tok_89fb2f6324afc6375ccee5af94be5d3e91eea17bd9475e44",
-      "user_id": "usr_cliente_1",
-      "created_at": "2026-12-03T13:07:38.873Z",
-      "expires_at": "2026-12-10T13:07:38.873Z"
-    },
-    {
-      "token": "tok_0b5af3f6b2375812620d177e138920499e21ea8c118728c9",
-      "user_id": "usr_cliente_2",
-      "created_at": "2026-12-03T13:07:38.991Z",
-      "expires_at": "2026-12-10T13:07:38.991Z"
-    },
-    {
-      "token": "tok_6183f27d8530948824e5d8ed83c845c9e9a77cf976b0677d",
-      "user_id": "usr_design_1",
-      "created_at": "2026-12-03T13:07:50.826Z",
-      "expires_at": "2026-12-10T13:07:50.826Z"
-    },
-    {
-      "token": "tok_3c36c88d37de6a87e41baad005ec0aa96becaf0755d07d06",
-      "user_id": "usr_cliente_1",
-      "created_at": "2026-12-03T13:07:50.914Z",
-      "expires_at": "2026-12-10T13:07:50.914Z"
-    },
-    {
-      "token": "tok_27be5027bb723d6755acd2cfcfa4b748cf527fa920ba7664",
-      "user_id": "usr_cliente_2",
-      "created_at": "2026-12-03T13:07:50.992Z",
-      "expires_at": "2026-12-10T13:07:50.992Z"
-    }
-  ],
+  "sessions": [],
   "orders": [
     {
       "id": "ord_001",
@@ -171,7 +92,11 @@
       "client_token": "cli_verdevale_001",
       "supplier_token": "sup_verdevale_001",
       "created_at": "2026-12-03T08:43:33.984Z",
-      "updated_at": "2026-12-03T11:13:33.984Z"
+      "updated_at": "2026-12-03T11:13:33.984Z",
+      "art_preview_url": "/api/assets/sample-art-1.svg",
+      "art_metadata": null,
+      "art_history": [],
+      "art_annotations": []
     },
     {
       "id": "ord_002",
@@ -202,7 +127,11 @@
       "client_token": "cli_paodourado_002",
       "supplier_token": "sup_paodourado_002",
       "created_at": "2026-12-02T12:43:33.984Z",
-      "updated_at": "2026-12-03T10:43:33.984Z"
+      "updated_at": "2026-12-03T10:43:33.984Z",
+      "art_preview_url": "/api/assets/sample-art-2.svg",
+      "art_metadata": null,
+      "art_history": [],
+      "art_annotations": []
     },
     {
       "id": "ord_003",
@@ -233,7 +162,11 @@
       "client_token": "cli_vidaplena_003",
       "supplier_token": "sup_vidaplena_003",
       "created_at": "2026-12-01T12:43:33.984Z",
-      "updated_at": "2026-12-03T11:58:33.984Z"
+      "updated_at": "2026-12-03T11:58:33.984Z",
+      "art_preview_url": "/api/assets/sample-art-3.svg",
+      "art_metadata": null,
+      "art_history": [],
+      "art_annotations": []
     },
     {
       "id": "ord_004",
@@ -264,7 +197,11 @@
       "client_token": "cli_terraboa_004",
       "supplier_token": "sup_terraboa_004",
       "created_at": "2026-12-03T12:13:33.984Z",
-      "updated_at": "2026-12-03T12:13:33.984Z"
+      "updated_at": "2026-12-03T12:13:33.984Z",
+      "art_preview_url": "",
+      "art_metadata": null,
+      "art_history": [],
+      "art_annotations": []
     }
   ],
   "events": [
@@ -502,5 +439,11 @@
       "error": null,
       "created_at": "2026-12-03T13:07:51.036Z"
     }
-  ]
+  ],
+  "settings": {
+    "site_name": "Implasverde Clichê Flow",
+    "announcement_banner": "",
+    "allow_client_registration": true,
+    "smtp_from_name": "Implasverde Clichê Flow"
+  }
 }

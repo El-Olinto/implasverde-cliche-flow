@@ -15,6 +15,8 @@ import {
   DollarSign,
   MessageSquare,
   Mail,
+  Terminal,
+  Megaphone,
 } from 'lucide-react';
 import { api, formatBRL } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -26,6 +28,7 @@ import { OrderDetailModal } from '../components/OrderDetailModal';
 import { UsersModal } from '../components/UsersModal';
 import { ChatDrawer } from '../components/ChatDrawer';
 import { EmailNotificationsModal } from '../components/EmailNotificationsModal';
+import { DevControlPanelModal } from '../components/DevControlPanelModal';
 
 const ROLE_LABELS: Record<Role, string> = {
   COMERCIAL: 'Comercial',
@@ -33,6 +36,7 @@ const ROLE_LABELS: Record<Role, string> = {
   CLIENTE: 'Cliente',
   CLICHERIA: 'Clicheria',
   GESTOR: 'Gestor / Admin',
+  DEV: 'DEV + DESIGN',
 };
 
 const WORKSPACE_INFO: Record<Role, { title: string; subtitle: string }> = {
@@ -55,6 +59,10 @@ const WORKSPACE_INFO: Record<Role, { title: string; subtitle: string }> = {
   GESTOR: {
     title: 'Painel Executivo — Gestor Implasverde',
     subtitle: 'Visão completa do pipeline, KPIs consolidados, auditoria e gestão de usuários.',
+  },
+  DEV: {
+    title: 'Workspace Dev & Design — Super Admin',
+    subtitle: 'Fluxo completo de Design + controle total de usuários, configurações e banco de dados.',
   },
 };
 
@@ -91,6 +99,13 @@ const ROLE_FILTERS_BY_USER: Record<Role, { id: string; label: string }[]> = {
     { id: 'CLICHERIA', label: 'Na Clicheria' },
     { id: 'CONCLUIDO', label: 'Concluídos' },
   ],
+  DEV: [
+    { id: 'ALL', label: 'Todos' },
+    { id: 'DESIGN', label: 'Minha Fila (Design)' },
+    { id: 'CLIENTE', label: 'Aguardando Cliente' },
+    { id: 'CLICHERIA', label: 'Na Clicheria' },
+    { id: 'CONCLUIDO', label: 'Concluídos' },
+  ],
 };
 
 export function DashboardPage() {
@@ -106,6 +121,8 @@ export function DashboardPage() {
   const [showUsersModal, setShowUsersModal] = useState(false);
   const [showChatDrawer, setShowChatDrawer] = useState(false);
   const [showEmailsModal, setShowEmailsModal] = useState(false);
+  const [showDevModal, setShowDevModal] = useState(false);
+  const [announcementBanner, setAnnouncementBanner] = useState('');
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
@@ -137,6 +154,10 @@ export function DashboardPage() {
 
   useEffect(() => {
     loadUnreadCount();
+    api
+      .getPublicSettings()
+      .then((s) => setAnnouncementBanner(s.announcement_banner || ''))
+      .catch(() => {});
     const timer = setInterval(loadUnreadCount, 15000);
     return () => clearInterval(timer);
   }, []);
@@ -150,8 +171,9 @@ export function DashboardPage() {
   const counts = data?.counts;
   const filters = ROLE_FILTERS_BY_USER[role];
   const workspace = WORKSPACE_INFO[role];
-  const canCreateOrder = role === 'COMERCIAL' || role === 'GESTOR';
+  const canCreateOrder = role === 'COMERCIAL' || role === 'GESTOR' || role === 'DEV';
   const canManageUsers = role === 'GESTOR';
+  const isDev = role === 'DEV';
 
   const quotedOrders = (data?.orders || []).filter((o) => typeof o.quote_value_brl === 'number');
   const avgQuoteValue =
@@ -210,6 +232,16 @@ export function DashboardPage() {
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
 
+            {isDev && (
+              <button
+                onClick={() => setShowDevModal(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-900 text-[#99F90C] hover:bg-slate-800 text-xs font-extrabold cursor-pointer shadow-xs transition-colors"
+                title="Abrir Painel de Controle DEV"
+              >
+                <Terminal className="w-4 h-4" /> Painel Dev
+              </button>
+            )}
+
             {canManageUsers && (
               <button
                 onClick={() => setShowUsersModal(true)}
@@ -240,6 +272,13 @@ export function DashboardPage() {
       </header>
 
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+        {announcementBanner && (
+          <div className="flex items-center gap-3 px-5 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold shadow-xs">
+            <Megaphone className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>{announcementBanner}</span>
+          </div>
+        )}
+
         {/* Role Workspace Banner */}
         <div className="implas-gradient rounded-3xl px-6 py-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-sm">
           <div>
@@ -420,6 +459,13 @@ export function DashboardPage() {
 
       {showEmailsModal && (
         <EmailNotificationsModal onClose={() => setShowEmailsModal(false)} />
+      )}
+
+      {showDevModal && (
+        <DevControlPanelModal
+          onClose={() => setShowDevModal(false)}
+          onSettingsUpdated={(s) => setAnnouncementBanner(s.announcement_banner || '')}
+        />
       )}
     </div>
   );

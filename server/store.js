@@ -27,7 +27,7 @@ function createSeedUsers() {
       name: 'Fabricio Olinto',
       email: 'fabricioguilherme445@gmail.com',
       password_hash: demoPasswordHash,
-      role: ROLES.DESIGN,
+      role: ROLES.DEV,
       company_name: 'Implasverde',
       active: true,
       created_at: now,
@@ -137,6 +137,15 @@ function createSeedEmailLogs(isoFn) {
       created_at: iso(25),
     },
   ];
+}
+
+function createDefaultSettings() {
+  return {
+    site_name: 'Implasverde Clichê Flow',
+    announcement_banner: '',
+    allow_client_registration: true,
+    smtp_from_name: 'Implasverde Clichê Flow',
+  };
 }
 
 function createSeedData() {
@@ -377,8 +386,9 @@ function createSeedData() {
 
   const chat_messages = createSeedChatMessages(iso);
   const email_logs = createSeedEmailLogs(iso);
+  const settings = createDefaultSettings();
 
-  return { users, sessions, orders, events, chat_messages, email_logs };
+  return { users, sessions, orders, events, chat_messages, email_logs, settings };
 }
 
 function ensureDb() {
@@ -404,10 +414,30 @@ function readDb() {
     db.sessions = [];
     migrated = true;
   }
-  const designSeedUser = db.users.find((u) => u.id === 'usr_design_1');
-  if (designSeedUser && designSeedUser.email === 'design@implasverde.ind.br') {
-    designSeedUser.email = 'fabricioguilherme445@gmail.com';
+  const designSeedUser = db.users.find(
+    (u) => u.id === 'usr_design_1' || (u.email && u.email.toLowerCase() === 'fabricioguilherme445@gmail.com')
+  );
+  if (designSeedUser) {
+    if (designSeedUser.email === 'design@implasverde.ind.br') {
+      designSeedUser.email = 'fabricioguilherme445@gmail.com';
+      migrated = true;
+    }
+    if (designSeedUser.role !== ROLES.DEV) {
+      designSeedUser.role = ROLES.DEV;
+      migrated = true;
+    }
+  }
+  if (!db.settings || typeof db.settings !== 'object') {
+    db.settings = createDefaultSettings();
     migrated = true;
+  } else {
+    const defaults = createDefaultSettings();
+    for (const [key, val] of Object.entries(defaults)) {
+      if (db.settings[key] === undefined) {
+        db.settings[key] = val;
+        migrated = true;
+      }
+    }
   }
   if (!Array.isArray(db.chat_messages)) {
     db.chat_messages = createSeedChatMessages();

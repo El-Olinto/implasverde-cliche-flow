@@ -6,12 +6,14 @@ import type {
   AuthResponse,
   ChatMessage,
   ChatThreadsResponse,
+  DevOverview,
   EmailLog,
   Order,
   OrderDetailResponse,
   OrderEvent,
   OrdersListResponse,
   Role,
+  SiteSettings,
   User,
 } from './types';
 
@@ -193,6 +195,56 @@ export const api = {
     }),
 
   getEmailNotifications: () => request<{ emails: EmailLog[] }>('/api/notifications/emails'),
+
+  getPublicSettings: () =>
+    request<{
+      site_name: string;
+      announcement_banner: string;
+      allow_client_registration: boolean;
+    }>('/api/settings/public'),
+
+  changeUserPassword: (id: string, password: string) =>
+    request<{ ok: boolean; user: User }>(`/api/users/${id}/password`, {
+      method: 'PATCH',
+      body: JSON.stringify({ password }),
+    }),
+
+  deleteUser: (id: string) =>
+    request<{ ok: boolean; deletedId: string }>(`/api/users/${id}`, {
+      method: 'DELETE',
+    }),
+
+  getDevOverview: () => request<DevOverview>('/api/dev/overview'),
+
+  getDevSettings: () =>
+    request<{
+      settings: SiteSettings;
+      smtp_configured: boolean;
+      smtp_host: string | null;
+    }>('/api/dev/settings'),
+
+  updateDevSettings: (payload: Partial<SiteSettings>) =>
+    request<{ settings: SiteSettings }>('/api/dev/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  revokeOtherSessions: () =>
+    request<{ ok: boolean; revoked: number; remaining: number }>('/api/dev/sessions/revoke-all', {
+      method: 'POST',
+    }),
+
+  downloadDevBackup: async () => {
+    const token = getStoredToken();
+    const res = await fetch('/api/dev/backup', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Erro HTTP ${res.status}`);
+    }
+    return res.blob();
+  },
 };
 
 export function formatBRL(value: number | null | undefined): string {
