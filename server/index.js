@@ -24,7 +24,12 @@ const {
   canUserTransitionOrder,
   canUsersDirectChat,
 } = require('./auth');
-const { sendNotificationEmail, getSmtpConfig } = require('./mailer');
+const {
+  sendNotificationEmail,
+  getSmtpConfig,
+  maskSmtpUser,
+  sanitizeSettingsForClient,
+} = require('./mailer');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -173,7 +178,7 @@ app.get('/api/assets/:name', (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '6.1.0', timestamp: new Date().toISOString() });
+  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '7.0.0', timestamp: new Date().toISOString() });
 });
 
 app.get('/api/settings/public', (req, res) => {
@@ -579,6 +584,7 @@ app.get('/api/dev/overview', requireAuth, requireRole(ROLES.DEV), (req, res) => 
   const activeSessions = (db.sessions || []).filter(
     (s) => !s.expires_at || new Date(s.expires_at).getTime() > nowMs
   );
+  const smtpCfg = getSmtpConfig(db.settings);
   res.json({
     counts: {
       orders: (db.orders || []).length,
@@ -589,27 +595,24 @@ app.get('/api/dev/overview', requireAuth, requireRole(ROLES.DEV), (req, res) => 
       chat_messages: (db.chat_messages || []).length,
       email_logs: (db.email_logs || []).length,
       events: (db.events || []).length,
+      clicherias: (db.clicherias || []).length,
     },
     uptime_seconds: Math.floor(process.uptime()),
     node_version: process.version,
-    smtp_configured: Boolean(getSmtpConfig()),
-    smtp_host: process.env.SMTP_HOST || null,
-    smtp_from: process.env.SMTP_FROM || process.env.SMTP_USER || null,
-    version: '5.0.0',
+    smtp_configured: Boolean(smtpCfg),
+    smtp_host: smtpCfg ? smtpCfg.host : process.env.SMTP_HOST || null,
+    smtp_from: smtpCfg ? smtpCfg.from : process.env.SMTP_FROM || process.env.SMTP_USER || null,
+    version: '7.0.0',
   });
 });
 
 app.get('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) => {
   const db = readDb();
+  const smtpCfg = getSmtpConfig(db.settings);
   res.json({
-    settings: db.settings || {
-      site_name: 'Implasverde Clichê Flow',
-      announcement_banner: '',
-      allow_client_registration: true,
-      smtp_from_name: 'Implasverde Clichê Flow',
-    },
-    smtp_configured: Boolean(getSmtpConfig()),
-    smtp_host: process.env.SMTP_HOST || null,
+    settings: sanitizeSettingsForClient(db.settings),
+    smtp_configured: Boolean(smtpCfg),
+    smtp_host: smtpCfg ? smtpCfg.host : (db.settings?.smtp?.host || process.env.SMTP_HOST || null),
   });
 });
 
@@ -620,8 +623,17 @@ app.patch('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) =
     announcement_banner: '',
     allow_client_registration: true,
     smtp_from_name: 'Implasverde Clichê Flow',
+    smtp: {
+      host: '',
+      port: 587,
+      secure: false,
+      user: '',
+      pass: '',
+      from_name: 'Implasverde Clichê Flow',
+      from_email: '',
+    },
   };
-  const { site_name, announcement_banner, allow_client_registration, smtp_from_name } = req.body || {};
+  const { site_name, announcement_banner, allow_client_registration, smtp_from_name, smtp } = req.body || {};
 
   if (site_name !== undefined && String(site_name).trim()) {
     current.site_name = String(site_name).trim();
@@ -636,9 +648,99 @@ app.patch('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) =
     current.smtp_from_name = String(smtp_from_name).trim();
   }
 
+  if (smtp && typeof smtp === 'object') {
+    const prevSmtp = current.smtp || {
+      host: '',
+      port: 587,
+      secure: false,
+      user: '',
+      pass: '',
+      from_name: current.smtp_from_name || 'Implasverde Clichê Flow',
+      from_email: '',
+    };
+    const nextSmtp = { ...prevSmtp };
+    if (smtp.host !== undefined) nextSmtp.host = String(smtp.host || '').trim();
+    if (smtp.port !== undefined) {
+      const parsedPort = Number(smtp.port);
+      if (Number.isFinite(parsedPort) && parsedPort > 0) {
+        nextSmtp.port = parsedPort;
+      }
+    }
+    if (typeof smtp.secure === 'boolean') nextSmtp.secure = smtp.secure;
+    if (smtp.user !== undefined) {
+      const incomingUser = String(smtp.user || '').trim();
+      const maskedExisting = maskSmtpUser(prevSmtp.user || process.env.SMTP_USER || '');
+      if (incomingUser === '') {
+        nextSmtp.user = '';
+      } else if (incomingUser !== maskedExisting) {
+        nextSmtp.user = incomingUser;
+      }
+    }
+    if (smtp.pass !== undefined && String(smtp.pass) !== '') {
+      nextSmtp.pass = String(smtp.pass);
+    } else if (smtp.clear_password === true) {
+      nextSmtp.pass = '';
+    }
+    if (smtp.from_name !== undefined) {
+      nextSmtp.from_name = String(smtp.from_name || '').trim() || current.smtp_from_name || 'Implasverde Clichê Flow';
+      current.smtp_from_name = nextSmtp.from_name;
+    }
+    if (smtp.from_email !== undefined) {
+      nextSmtp.from_email = String(smtp.from_email || '').trim();
+    }
+    current.smtp = nextSmtp;
+  }
+
   db.settings = current;
   writeDb(db);
-  res.json({ settings: db.settings });
+  const smtpCfg = getSmtpConfig(db.settings);
+  res.json({
+    settings: sanitizeSettingsForClient(db.settings),
+    smtp_configured: Boolean(smtpCfg),
+    smtp_host: smtpCfg ? smtpCfg.host : (db.settings?.smtp?.host || process.env.SMTP_HOST || null),
+  });
+});
+
+app.post('/api/dev/test-email', requireAuth, requireRole(ROLES.DEV), async (req, res) => {
+  const db = readDb();
+  const smtpCfg = getSmtpConfig(db.settings);
+  if (!smtpCfg) {
+    return res.status(400).json({
+      ok: false,
+      error: 'SMTP não configurado. Preencha Host, Usuário e Senha SMTP nas configurações antes de testar.',
+    });
+  }
+
+  const recipient = String((req.body && req.body.to) || req.user.email || '').trim();
+  if (!recipient) {
+    return res.status(400).json({ ok: false, error: 'Informe um e-mail destinatário para o teste.' });
+  }
+
+  const logEntry = await sendNotificationEmail({
+    to: recipient,
+    toName: req.user.name,
+    subject: `[Teste SMTP] ${db.settings?.site_name || 'Implasverde Clichê Flow'}`,
+    text: `Olá ${req.user.name},\n\nEste é um e-mail de teste enviado pelo Painel Dev do ${db.settings?.site_name || 'Implasverde Clichê Flow'}.\nServidor SMTP: ${smtpCfg.host}:${smtpCfg.port} (TLS/SSL: ${smtpCfg.secure ? 'Sim' : 'Não'}).\nData/Hora: ${new Date().toLocaleString('pt-BR')}`,
+    triggeredBy: req.user.id,
+    settingsOverride: db.settings,
+  });
+
+  db.email_logs.push(logEntry);
+  writeDb(db);
+
+  if (logEntry.status === 'enviado_smtp') {
+    return res.json({
+      ok: true,
+      message: `E-mail de teste enviado com sucesso para ${recipient} via ${smtpCfg.host}:${smtpCfg.port}.`,
+      logEntry,
+    });
+  }
+
+  return res.status(500).json({
+    ok: false,
+    error: logEntry.error || 'Falha desconhecida ao enviar e-mail via SMTP.',
+    logEntry,
+  });
 });
 
 app.get('/api/dev/backup', requireAuth, requireRole(ROLES.DEV), (req, res) => {
@@ -657,6 +759,72 @@ app.post('/api/dev/sessions/revoke-all', requireAuth, requireRole(ROLES.DEV), (r
   writeDb(db);
   res.json({ ok: true, revoked, remaining: db.sessions.length });
 });
+
+// ==================== CATÁLOGO DE CLICHERIAS (/api/clicherias) ====================
+
+app.get(
+  '/api/clicherias',
+  requireAuth,
+  requireRole(ROLES.DESIGN, ROLES.COMERCIAL, ROLES.DEV, ROLES.GESTOR),
+  (req, res) => {
+    const db = readDb();
+    res.json({ clicherias: db.clicherias || [] });
+  }
+);
+
+app.post(
+  '/api/clicherias',
+  requireAuth,
+  requireRole(ROLES.DESIGN, ROLES.COMERCIAL, ROLES.DEV, ROLES.GESTOR),
+  (req, res) => {
+    const { name, email, phone, notes } = req.body || {};
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim();
+    if (!cleanName || !cleanEmail) {
+      return res.status(400).json({ error: 'Informe nome e e-mail da clicheria.' });
+    }
+    const db = readDb();
+    db.clicherias = db.clicherias || [];
+    const existing = db.clicherias.find(
+      (c) => c.email.toLowerCase() === cleanEmail.toLowerCase() || c.name.toLowerCase() === cleanName.toLowerCase()
+    );
+    if (existing) {
+      existing.name = cleanName;
+      existing.email = cleanEmail;
+      if (phone !== undefined) existing.phone = String(phone || '').trim();
+      if (notes !== undefined) existing.notes = String(notes || '').trim();
+      writeDb(db);
+      return res.status(200).json({ clicheria: existing, updated: true });
+    }
+    const item = {
+      id: generateToken('clc'),
+      name: cleanName,
+      email: cleanEmail,
+      phone: String(phone || '').trim(),
+      notes: String(notes || '').trim(),
+      created_at: new Date().toISOString(),
+    };
+    db.clicherias.push(item);
+    writeDb(db);
+    res.status(201).json({ clicheria: item });
+  }
+);
+
+app.delete(
+  '/api/clicherias/:id',
+  requireAuth,
+  requireRole(ROLES.DESIGN, ROLES.COMERCIAL, ROLES.DEV, ROLES.GESTOR),
+  (req, res) => {
+    const db = readDb();
+    const before = (db.clicherias || []).length;
+    db.clicherias = (db.clicherias || []).filter((c) => c.id !== req.params.id);
+    if (db.clicherias.length === before) {
+      return res.status(404).json({ error: 'Clicheria não encontrada.' });
+    }
+    writeDb(db);
+    res.json({ ok: true, deletedId: req.params.id });
+  }
+);
 
 // ==================== PEDIDOS (/api/orders — Protegido por RBAC) ====================
 
@@ -686,6 +854,7 @@ app.get('/api/orders', requireAuth, (req, res) => {
         o.code.toLowerCase().includes(q) ||
         (o.cliche_code || '').toLowerCase().includes(q) ||
         o.client_name.toLowerCase().includes(q) ||
+        (o.client_company || '').toLowerCase().includes(q) ||
         (o.clicheria_name || '').toLowerCase().includes(q) ||
         o.bag_type.toLowerCase().includes(q)
     );
@@ -829,7 +998,70 @@ app.get('/api/orders/:id', requireAuth, (req, res) => {
   });
 });
 
-app.patch('/api/orders/:id/transition', requireAuth, (req, res) => {
+async function notifyOrderTransition(db, order, toStatus, triggeredBy, baseUrl) {
+  const fromName = (db.settings && db.settings.smtp && db.settings.smtp.from_name) || db.settings?.smtp_from_name || 'Implasverde Clichê Flow';
+  const clientPortalUrl = `${baseUrl}/aprovacao/${order.client_token}`;
+  const supplierPortalUrl = `${baseUrl}/fornecedor/${order.supplier_token}`;
+  let payload = null;
+
+  if (toStatus === STATUSES.AGUARDANDO_APROVACAO_ARTE && order.client_email) {
+    payload = {
+      to: order.client_email,
+      toName: order.client_name,
+      subject: `[${order.code}] Arte v${order.art_version} disponível para aprovação — ${order.client_name}`,
+      text: `Olá ${order.client_name},\n\nA arte v${order.art_version} do seu pedido ${order.code} (${order.bag_type}, ${order.dimensions}) está pronta para conferência e aprovação.\n\nAcesse o Portal do Cliente sem necessidade de login:\n${clientPortalUrl}\n\nImplasverde Embalagens`,
+    };
+  } else if (toStatus === STATUSES.AGUARDANDO_ORCAMENTO_CLICHERIA && order.clicheria_email) {
+    payload = {
+      to: order.clicheria_email,
+      toName: order.clicheria_name,
+      subject: `[${order.code}] Solicitação de Orçamento de Clichê — ${order.client_name}`,
+      text: `Olá ${order.clicheria_name || 'Parceiro'},\n\nSolicitamos orçamento para confecção de clichê:\nPedido: ${order.code}${order.cliche_code ? ` (${order.cliche_code})` : ''}\nCliente: ${order.client_name}\nEspecificação: ${order.bag_type} • ${order.dimensions} • ${order.print_colors}\n\nEnvie valor e prazo diretamente pelo Portal da Clicheria:\n${supplierPortalUrl}\n\nImplasverde Embalagens`,
+    };
+  } else if (toStatus === STATUSES.AGUARDANDO_APROVACAO_ORCAMENTO && order.client_email) {
+    const val = order.quote_value_brl != null ? `R$ ${Number(order.quote_value_brl).toFixed(2)}` : 'Sob consulta';
+    const days = order.quote_lead_time_days != null ? `${order.quote_lead_time_days} dias úteis` : 'A confirmar';
+    payload = {
+      to: order.client_email,
+      toName: order.client_name,
+      subject: `[${order.code}] Orçamento do Clichê disponível para aprovação`,
+      text: `Olá ${order.client_name},\n\nO orçamento do clichê do pedido ${order.code} está disponível:\nValor: ${val}\nPrazo de confecção: ${days}\n\nAprove diretamente pelo Portal do Cliente:\n${clientPortalUrl}\n\nImplasverde Embalagens`,
+    };
+  } else if (
+    (toStatus === STATUSES.ORCAMENTO_APROVADO || toStatus === STATUSES.EM_PRODUCAO_CLICHE) &&
+    order.clicheria_email
+  ) {
+    payload = {
+      to: order.clicheria_email,
+      toName: order.clicheria_name,
+      subject: `[${order.code}] Ordem de Produção de Clichê Autorizada — ${order.client_name}`,
+      text: `Olá ${order.clicheria_name || 'Parceiro'},\n\nO orçamento do pedido ${order.code}${order.cliche_code ? ` (${order.cliche_code})` : ''} foi aprovado e a produção do clichê está autorizada.\n\nAcompanhe e informe a entrega pelo Portal da Clicheria:\n${supplierPortalUrl}\n\nImplasverde Embalagens`,
+    };
+  } else if (toStatus === STATUSES.CLICHE_ENTREGUE && order.client_email) {
+    payload = {
+      to: order.client_email,
+      toName: order.client_name,
+      subject: `[${order.code}] Clichê entregue e conferido — ${order.client_name}`,
+      text: `Olá ${order.client_name},\n\nO clichê do pedido ${order.code}${order.cliche_code ? ` (${order.cliche_code})` : ''} foi entregue e conferido pela equipe Implasverde.${order.delivery_tracking ? `\nRegistro: ${order.delivery_tracking}` : ''}\n\nImplasverde Embalagens`,
+    };
+  }
+
+  if (!payload) return null;
+
+  const logEntry = await sendNotificationEmail({
+    ...payload,
+    orderId: order.id,
+    orderCode: order.code,
+    triggeredBy,
+    fromName,
+    settingsOverride: db.settings,
+  });
+  db.email_logs.push(logEntry);
+  writeDb(db);
+  return logEntry;
+}
+
+app.patch('/api/orders/:id/transition', requireAuth, async (req, res) => {
   const db = readDb();
   const idx = db.orders.findIndex((o) => o.id === req.params.id);
   if (idx === -1) {
@@ -861,6 +1093,7 @@ app.patch('/api/orders/:id/transition', requireAuth, (req, res) => {
   writeDb(db);
 
   const baseUrl = getFrontendBaseUrl(req);
+  await notifyOrderTransition(db, result.updatedOrder, toStatus, req.user.id, baseUrl);
   const canSeeDrafts = [ROLES.COMERCIAL, ROLES.DESIGN, ROLES.GESTOR, ROLES.DEV].includes(req.user.role);
   res.json({
     order: result.updatedOrder,
@@ -1132,7 +1365,7 @@ app.get('/api/public/client/:token', (req, res) => {
   });
 });
 
-app.post('/api/public/client/:token/respond', (req, res) => {
+app.post('/api/public/client/:token/respond', async (req, res) => {
   const db = readDb();
   const idx = db.orders.findIndex((o) => o.client_token === req.params.token);
   if (idx === -1) {
@@ -1173,6 +1406,8 @@ app.post('/api/public/client/:token/respond', (req, res) => {
   db.orders[idx] = result.updatedOrder;
   db.events.push(result.event);
   writeDb(db);
+
+  await notifyOrderTransition(db, result.updatedOrder, to_status, 'portal_cliente', getFrontendBaseUrl(req));
 
   res.json({
     order: result.updatedOrder,
@@ -1220,7 +1455,7 @@ app.get('/api/public/supplier/:token', (req, res) => {
   });
 });
 
-app.post('/api/public/supplier/:token/respond', (req, res) => {
+app.post('/api/public/supplier/:token/respond', async (req, res) => {
   const db = readDb();
   const idx = db.orders.findIndex((o) => o.supplier_token === req.params.token);
   if (idx === -1) {
@@ -1267,6 +1502,8 @@ app.post('/api/public/supplier/:token/respond', (req, res) => {
   db.orders[idx] = result.updatedOrder;
   db.events.push(result.event);
   writeDb(db);
+
+  await notifyOrderTransition(db, result.updatedOrder, to_status, 'portal_clicheria', getFrontendBaseUrl(req));
 
   res.json({
     order: result.updatedOrder,

@@ -6,6 +6,7 @@ import type {
   AuthResponse,
   ChatMessage,
   ChatThreadsResponse,
+  ClicheriaCatalogItem,
   DevOverview,
   EmailLog,
   Order,
@@ -249,9 +250,35 @@ export const api = {
     }>('/api/dev/settings'),
 
   updateDevSettings: (payload: Partial<SiteSettings>) =>
-    request<{ settings: SiteSettings }>('/api/dev/settings', {
+    request<{
+      settings: SiteSettings;
+      smtp_configured?: boolean;
+      smtp_host?: string | null;
+    }>('/api/dev/settings', {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    }),
+
+  testDevEmail: (to?: string) =>
+    request<{ ok: boolean; message?: string; error?: string; logEntry?: EmailLog }>(
+      '/api/dev/test-email',
+      {
+        method: 'POST',
+        body: JSON.stringify({ to }),
+      }
+    ),
+
+  listClicherias: () => request<{ clicherias: ClicheriaCatalogItem[] }>('/api/clicherias'),
+
+  createClicheria: (payload: { name: string; email: string; phone?: string; notes?: string }) =>
+    request<{ clicheria: ClicheriaCatalogItem; updated?: boolean }>('/api/clicherias', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteClicheria: (id: string) =>
+    request<{ ok: boolean; deletedId: string }>(`/api/clicherias/${id}`, {
+      method: 'DELETE',
     }),
 
   revokeOtherSessions: () =>

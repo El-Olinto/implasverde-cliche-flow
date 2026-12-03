@@ -28,12 +28,25 @@ function createSeedUsers() {
   ];
 }
 
+function createDefaultSmtpSettings() {
+  return {
+    host: '',
+    port: 587,
+    secure: false,
+    user: '',
+    pass: '',
+    from_name: 'Implasverde Clichê Flow',
+    from_email: '',
+  };
+}
+
 function createDefaultSettings() {
   return {
     site_name: 'Implasverde Clichê Flow',
     announcement_banner: '',
     allow_client_registration: true,
     smtp_from_name: 'Implasverde Clichê Flow',
+    smtp: createDefaultSmtpSettings(),
   };
 }
 
@@ -44,9 +57,10 @@ function createSeedData() {
   const events = [];
   const chat_messages = [];
   const email_logs = [];
+  const clicherias = [];
   const settings = createDefaultSettings();
 
-  return { users, sessions, orders, events, chat_messages, email_logs, settings };
+  return { users, sessions, orders, events, chat_messages, email_logs, clicherias, settings };
 }
 
 function ensureDb() {
@@ -110,6 +124,22 @@ function readDb() {
         migrated = true;
       }
     }
+    if (!db.settings.smtp || typeof db.settings.smtp !== 'object') {
+      db.settings.smtp = createDefaultSmtpSettings();
+      migrated = true;
+    } else {
+      const smtpDefaults = createDefaultSmtpSettings();
+      for (const [k, v] of Object.entries(smtpDefaults)) {
+        if (db.settings.smtp[k] === undefined) {
+          db.settings.smtp[k] = v;
+          migrated = true;
+        }
+      }
+    }
+  }
+  if (!Array.isArray(db.clicherias)) {
+    db.clicherias = [];
+    migrated = true;
   }
   if (!Array.isArray(db.orders)) {
     db.orders = [];

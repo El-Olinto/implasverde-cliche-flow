@@ -14,10 +14,11 @@ import {
   MailCheck,
   Upload,
   FileImage,
+  Columns2,
 } from 'lucide-react';
 import { api, formatBRL, formatDateTime } from '../api';
 import { useAuth } from '../context/AuthContext';
-import type { ChatMessage, OrderDetailResponse, OrderStatus } from '../types';
+import type { ChatMessage, ClicheriaCatalogItem, OrderDetailResponse, OrderStatus } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { BagArtPreview } from './BagArtPreview';
 
@@ -53,9 +54,20 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
 
-  // Artwork Inspector & Upload state
+  // Artwork Inspector, Version Selector & Upload state
   const [showInspector, setShowInspector] = useState(false);
+  const [selectedArtVersion, setSelectedArtVersion] = useState<number | null>(null);
+  const [compareVersions, setCompareVersions] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+
+  // Pre-print checklist state
+  const [chkSpelling, setChkSpelling] = useState(false);
+  const [chkDimensions, setChkDimensions] = useState(false);
+  const [chkColors, setChkColors] = useState(false);
+
+  // Clicheria catalog state
+  const [clicherias, setClicherias] = useState<ClicheriaCatalogItem[]>([]);
+  const [saveClicheriaToCatalog, setSaveClicheriaToCatalog] = useState(false);
   const [stagedFile, setStagedFile] = useState<{
     filename: string;
     mimeType: string;
@@ -119,8 +131,12 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
           `/api/assets/bag-preview.svg?title=${encodeURIComponent(o.client_name)}&tag=${encodeURIComponent(o.dimensions)}`
       );
       setArtNotes(o.art_notes || '');
-      setClicheriaName(o.clicheria_name || 'Clicheria Paulista');
-      setClicheriaEmail(o.clicheria_email || 'orcamentos@clicheriapaulista.com.br');
+      setClicheriaName(o.clicheria_name || '');
+      setClicheriaEmail(o.clicheria_email || '');
+      setSelectedArtVersion(o.art_version);
+      setChkSpelling(false);
+      setChkDimensions(false);
+      setChkColors(false);
       setQuoteValue(o.quote_value_brl ? String(o.quote_value_brl) : '');
       setQuoteDays(o.quote_lead_time_days ? String(o.quote_lead_time_days) : '');
       setQuoteNotes(o.quote_notes || '');
@@ -134,6 +150,12 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
 
   useEffect(() => {
     load();
+    if (user && ['DESIGN', 'COMERCIAL', 'DEV', 'GESTOR'].includes(user.role)) {
+      api
+        .listClicherias()
+        .then((res) => setClicherias(res.clicherias || []))
+        .catch(() => {});
+    }
   }, [orderId]);
 
   function copyText(id: string, text: string) {
@@ -215,8 +237,10 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
 
   if (loading && !detail) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E3801]/50 p-4">
-        <div className="bg-white rounded-3xl p-8 text-sm text-[#4D4D4D]">Carregando pedido...</div>
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E3801]/50 dark:bg-black/75 p-4">
+        <div className="bg-white dark:bg-[#0F2414] border border-transparent dark:border-[#1D3B24] rounded-3xl p-8 text-sm text-[#4D4D4D] dark:text-[#9DB8A3]">
+          Carregando pedido...
+        </div>
       </div>
     );
   }
@@ -232,6 +256,11 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
   const canUploadArt = user ? ['DESIGN', 'GESTOR', 'DEV'].includes(user.role) : false;
   const openAnnotationsCount = (order.art_annotations || []).filter((a) => !a.resolved).length;
   const canTransition = (toStatus: OrderStatus) => validTransitions.some((t) => t.key === toStatus);
+  const artHistory = order.art_history || [];
+  const activeVersion = selectedArtVersion ?? order.art_version;
+  const activeArtItem = artHistory.find((h) => h.version === activeVersion);
+  const activeArtUrl = activeArtItem?.url || order.art_preview_url || order.art_url;
+  const allChecklistOk = chkSpelling && chkDimensions && chkColors;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 dark:bg-black/70 backdrop-blur-xs p-0 sm:p-6">
@@ -344,26 +373,26 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
               </div>
 
               {chatNotice && (
-                <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-emerald-50 border border-[#009C3B]/30 text-[#0E3801] text-[11px] font-semibold flex items-center gap-1.5">
-                  <MailCheck className="w-3.5 h-3.5 text-[#009C3B] shrink-0" />
+                <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-[#009C3B]/30 dark:border-emerald-800 text-[#0E3801] dark:text-emerald-300 text-[11px] font-semibold flex items-center gap-1.5">
+                  <MailCheck className="w-3.5 h-3.5 text-[#009C3B] dark:text-[#99F90C] shrink-0" />
                   <span className="truncate">{chatNotice}</span>
                 </div>
               )}
 
               <form
                 onSubmit={handleSendChat}
-                className="p-3 bg-white border-t border-[#E6E6E6] flex items-center gap-2"
+                className="p-3 bg-white dark:bg-[#0F2414] border-t border-[#E6E6E6] dark:border-[#1D3B24] flex items-center gap-2"
               >
                 <input
                   value={chatText}
                   onChange={(e) => setChatText(e.target.value)}
                   placeholder={`Enviar mensagem sobre ${order.code}...`}
-                  className="flex-1 px-4 py-2.5 rounded-full border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                  className="flex-1 px-4 py-2.5 rounded-full bg-white dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#9DB8A3]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
                 />
                 <button
                   type="submit"
                   disabled={chatSending || !chatText.trim()}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
                   Enviar
@@ -374,24 +403,90 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left column: Specs + Art Preview */}
             <div className="lg:col-span-5 space-y-5">
-              <BagArtPreview
-                artUrl={order.art_preview_url || order.art_url}
-                artVersion={order.art_version}
-                clientName={order.client_name}
-                dimensions={order.dimensions}
-                printColors={order.print_colors}
-                openAnnotationsCount={openAnnotationsCount}
-                onInspect={() => setShowInspector(true)}
-              />
+              {artHistory.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-[#08140B] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#1D3B24]">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] font-bold text-slate-500 dark:text-[#9DB8A3]">
+                      Versões:
+                    </span>
+                    {artHistory.map((h) => (
+                      <button
+                        key={h.version}
+                        type="button"
+                        onClick={() => {
+                          setSelectedArtVersion(h.version);
+                          setCompareVersions(false);
+                        }}
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                          !compareVersions && activeVersion === h.version
+                            ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white'
+                            : 'bg-white dark:bg-[#0F2414] text-slate-600 dark:text-[#9DB8A3] border border-slate-200 dark:border-[#1D3B24] hover:border-[#009C3B]'
+                        }`}
+                      >
+                        v{h.version}
+                      </button>
+                    ))}
+                  </div>
+                  {artHistory.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setCompareVersions((v) => !v)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer border transition-colors ${
+                        compareVersions
+                          ? 'bg-[#99F90C] border-[#99F90C] text-[#0E3801]'
+                          : 'bg-white dark:bg-[#0F2414] border-slate-200 dark:border-[#1D3B24] text-slate-700 dark:text-[#F2F7F3]'
+                      }`}
+                    >
+                      <Columns2 className="w-3 h-3" />
+                      {compareVersions ? 'Ver Única' : 'Comparar Versões'}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {compareVersions && artHistory.length >= 2 ? (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {artHistory.slice(-2).map((item) => (
+                    <div
+                      key={item.version}
+                      className="rounded-xl border border-slate-200 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] overflow-hidden"
+                    >
+                      <div className="px-2.5 py-1.5 bg-slate-50 dark:bg-[#0F2414] border-b border-slate-200 dark:border-[#1D3B24] text-[11px] font-bold text-slate-700 dark:text-[#99F90C] flex items-center justify-between">
+                        <span>Versão v{item.version}</span>
+                        <span className="text-[10px] font-normal text-slate-400 dark:text-[#9DB8A3]">
+                          {formatDateTime(item.uploaded_at)}
+                        </span>
+                      </div>
+                      <div className="p-2 flex items-center justify-center bg-slate-100/70 dark:bg-[#08140B]">
+                        <img
+                          src={item.url}
+                          alt={`Arte v${item.version}`}
+                          className="max-h-48 w-auto object-contain rounded"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <BagArtPreview
+                  artUrl={activeArtUrl}
+                  artVersion={activeVersion}
+                  clientName={order.client_name}
+                  dimensions={order.dimensions}
+                  printColors={order.print_colors}
+                  openAnnotationsCount={openAnnotationsCount}
+                  onInspect={() => setShowInspector(true)}
+                />
+              )}
 
               {canUploadArt && (
-                <div className="bg-white rounded-2xl border border-[#E6E6E6] p-4 space-y-3">
+                <div className="bg-white dark:bg-[#08140B] rounded-2xl border border-[#E6E6E6] dark:border-[#1D3B24] p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0E3801] flex items-center gap-1.5">
-                      <Upload className="w-3.5 h-3.5 text-[#009C3B]" /> Anexar Arte (PNG, JPG, SVG)
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C] flex items-center gap-1.5">
+                      <Upload className="w-3.5 h-3.5 text-[#009C3B] dark:text-[#99F90C]" /> Anexar Arte (PNG, JPG, SVG)
                     </h3>
                     {order.art_metadata && (
-                      <span className="text-[10px] text-slate-400 font-mono truncate max-w-[160px]">
+                      <span className="text-[10px] text-slate-400 dark:text-[#9DB8A3] font-mono truncate max-w-[160px]">
                         Atual: {order.art_metadata.filename}
                       </span>
                     )}
@@ -411,15 +506,15 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                       }}
                       className={`flex flex-col items-center justify-center p-4 rounded-xl border-2 border-dashed transition-colors cursor-pointer text-center ${
                         dragActive
-                          ? 'border-[#009C3B] bg-emerald-50/70'
-                          : 'border-slate-300 bg-slate-50/60 hover:border-[#009C3B]/60'
+                          ? 'border-[#009C3B] dark:border-[#99F90C] bg-emerald-50/70 dark:bg-[#132D19]'
+                          : 'border-slate-300 dark:border-[#1D3B24] bg-slate-50/60 dark:bg-[#0F2414] hover:border-[#009C3B]/60 dark:hover:border-[#00A63C]'
                       }`}
                     >
-                      <FileImage className="w-6 h-6 text-[#009C3B] mb-1.5" />
-                      <span className="text-xs font-bold text-slate-700">
+                      <FileImage className="w-6 h-6 text-[#009C3B] dark:text-[#99F90C] mb-1.5" />
+                      <span className="text-xs font-bold text-slate-700 dark:text-[#F2F7F3]">
                         Arraste a arte aqui ou clique para selecionar
                       </span>
-                      <span className="text-[11px] text-slate-400 mt-0.5">
+                      <span className="text-[11px] text-slate-400 dark:text-[#9DB8A3] mt-0.5">
                         PNG, JPG, WebP ou SVG (até 20 MB)
                       </span>
                       <input
@@ -430,18 +525,18 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                       />
                     </label>
                   ) : (
-                    <div className="space-y-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="space-y-3 p-3 rounded-xl bg-slate-50 dark:bg-[#0F2414] border border-slate-200 dark:border-[#1D3B24]">
                       <div className="flex items-center gap-3">
                         <img
                           src={stagedFile.previewUrl}
                           alt="Pré-visualização"
-                          className="w-16 h-16 rounded-lg object-contain bg-white border border-slate-200 p-1"
+                          className="w-16 h-16 rounded-lg object-contain bg-white dark:bg-[#08140B] border border-slate-200 dark:border-[#1D3B24] p-1"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold text-slate-800 truncate">
+                          <div className="text-xs font-bold text-slate-800 dark:text-[#F2F7F3] truncate">
                             {stagedFile.filename}
                           </div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-[11px] text-slate-500 dark:text-[#9DB8A3]">
                             {(stagedFile.sizeBytes / 1024).toFixed(1)} KB • Nova versão v
                             {(order.art_version || 0) + 1}
                           </div>
@@ -449,7 +544,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                         <button
                           type="button"
                           onClick={() => setStagedFile(null)}
-                          className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer"
+                          className="text-xs text-rose-600 dark:text-rose-400 hover:underline font-semibold cursor-pointer"
                         >
                           Remover
                         </button>
@@ -459,14 +554,14 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                         value={uploadNotes}
                         onChange={(e) => setUploadNotes(e.target.value)}
                         placeholder="Observação da nova versão (opcional)..."
-                        className="w-full px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs"
+                        className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                       />
 
                       <button
                         type="button"
                         disabled={uploadingArt}
                         onClick={handleUploadArtwork}
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                       >
                         <Upload className="w-3.5 h-3.5" />
                         {uploadingArt
@@ -478,63 +573,63 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 </div>
               )}
 
-              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2.5 text-sm">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <div className="bg-slate-50 dark:bg-[#08140B] rounded-xl border border-slate-200 dark:border-[#1D3B24] p-4 space-y-2.5 text-sm">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#9DB8A3]">
                   Especificações da Sacola
                 </h3>
                 <div className="grid grid-cols-2 gap-y-2 gap-x-3 text-xs">
                   <div>
-                    <span className="text-slate-400 block">Tipo</span>
-                    <span className="font-semibold text-slate-800">{order.bag_type}</span>
+                    <span className="text-slate-400 dark:text-[#9DB8A3] block">Tipo</span>
+                    <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.bag_type}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Dimensão</span>
-                    <span className="font-semibold text-slate-800">{order.dimensions}</span>
+                    <span className="text-slate-400 dark:text-[#9DB8A3] block">Dimensão</span>
+                    <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.dimensions}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Material</span>
-                    <span className="font-semibold text-slate-800">{order.material}</span>
+                    <span className="text-slate-400 dark:text-[#9DB8A3] block">Material</span>
+                    <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.material}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Cores</span>
-                    <span className="font-semibold text-slate-800">{order.print_colors}</span>
+                    <span className="text-slate-400 dark:text-[#9DB8A3] block">Cores</span>
+                    <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.print_colors}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Quantidade</span>
-                    <span className="font-semibold text-slate-800">
+                    <span className="text-slate-400 dark:text-[#9DB8A3] block">Quantidade</span>
+                    <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">
                       {order.quantity.toLocaleString('pt-BR')} un.
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Comercial</span>
-                    <span className="font-semibold text-slate-800">{order.commercial_owner}</span>
+                    <span className="text-slate-400 dark:text-[#9DB8A3] block">Comercial</span>
+                    <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.commercial_owner}</span>
                   </div>
                 </div>
                 {order.notes && (
-                  <div className="pt-2 border-t border-slate-200 text-xs text-slate-600">
-                    <span className="font-semibold text-slate-700">Obs:</span> {order.notes}
+                  <div className="pt-2 border-t border-slate-200 dark:border-[#1D3B24] text-xs text-slate-600 dark:text-[#9DB8A3]">
+                    <span className="font-semibold text-slate-700 dark:text-[#F2F7F3]">Obs:</span> {order.notes}
                   </div>
                 )}
               </div>
 
               {/* Magic Links */}
               {isInternal && (
-                <div className="bg-emerald-50/70 rounded-2xl border border-[#009C3B]/20 p-4 space-y-3">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0E3801]">
+                <div className="bg-emerald-50/70 dark:bg-[#08140B] rounded-2xl border border-[#009C3B]/20 dark:border-[#1D3B24] p-4 space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C]">
                     Links Públicos Sem Login (Magic Links)
                   </h3>
 
                   <div className="space-y-1">
-                    <span className="text-xs font-semibold text-[#1A1A1A]">Portal do Cliente</span>
+                    <span className="text-xs font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">Portal do Cliente</span>
                     <div className="flex items-center gap-1.5">
                       <input
                         readOnly
                         value={clientPortalUrl}
-                        className="flex-1 text-xs bg-white px-3 py-1.5 rounded-full border border-[#E6E6E6] text-[#4D4D4D] font-mono"
+                        className="flex-1 text-xs bg-white dark:bg-[#0F2414] px-3 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[#4D4D4D] dark:text-[#9DB8A3] font-mono"
                       />
                       <button
                         onClick={() => copyText('client-link', clientPortalUrl)}
-                        className="p-2 rounded-full bg-white border border-[#E6E6E6] text-[#009C3B] hover:bg-emerald-100"
+                        className="p-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-[#009C3B] dark:text-[#99F90C] hover:bg-emerald-100 dark:hover:bg-[#132D19] cursor-pointer"
                         title="Copiar link do cliente"
                       >
                         {copiedId === 'client-link' ? (
@@ -547,7 +642,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                         href={`/aprovacao/${order.client_token}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-2 rounded-full bg-[#009C3B] text-white hover:bg-[#078735]"
+                        className="p-2 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white hover:bg-[#078735]"
                         title="Abrir Portal do Cliente"
                       >
                         <ExternalLink className="w-4 h-4" />
@@ -556,16 +651,16 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                   </div>
 
                   <div className="space-y-1">
-                    <span className="text-xs font-semibold text-[#1A1A1A]">Portal da Clicheria</span>
+                    <span className="text-xs font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">Portal da Clicheria</span>
                     <div className="flex items-center gap-1.5">
                       <input
                         readOnly
                         value={supplierPortalUrl}
-                        className="flex-1 text-xs bg-white px-3 py-1.5 rounded-full border border-[#E6E6E6] text-[#4D4D4D] font-mono"
+                        className="flex-1 text-xs bg-white dark:bg-[#0F2414] px-3 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[#4D4D4D] dark:text-[#9DB8A3] font-mono"
                       />
                       <button
                         onClick={() => copyText('sup-link', supplierPortalUrl)}
-                        className="p-2 rounded-full bg-white border border-[#E6E6E6] text-[#009C3B] hover:bg-emerald-100"
+                        className="p-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-[#009C3B] dark:text-[#99F90C] hover:bg-emerald-100 dark:hover:bg-[#132D19] cursor-pointer"
                         title="Copiar link da clicheria"
                       >
                         {copiedId === 'sup-link' ? (
@@ -578,7 +673,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                         href={`/fornecedor/${order.supplier_token}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-2 rounded-full bg-[#009C3B] text-white hover:bg-[#078735]"
+                        className="p-2 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white hover:bg-[#078735]"
                         title="Abrir Portal da Clicheria"
                       >
                         <ExternalLink className="w-4 h-4" />
@@ -592,11 +687,11 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
             {/* Right column: Actions + Drafts + Timeline */}
             <div className="lg:col-span-7 space-y-5">
               {/* Interactive Stage Actions */}
-              <div className="bg-white rounded-2xl border border-[#E6E6E6] p-4 shadow-xs space-y-4">
+              <div className="bg-white dark:bg-[#08140B] rounded-2xl border border-[#E6E6E6] dark:border-[#1D3B24] p-4 shadow-xs space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-extrabold text-[#1A1A1A]">Ações da Etapa Atual</h3>
+                  <h3 className="text-sm font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3]">Ações da Etapa Atual</h3>
                   {user && (
-                    <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-[#F5F5F5] border border-[#E6E6E6] text-[#0E3801]">
+                    <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-[#F5F5F5] dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-[#0E3801] dark:text-[#99F90C]">
                       Atuando como: {user.name} ({user.role})
                     </span>
                   )}
@@ -605,7 +700,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 {validTransitions.length === 0 &&
                   order.status !== 'CLICHE_ENTREGUE' &&
                   order.status !== 'CANCELADO' && (
-                    <div className="p-3 rounded-2xl bg-[#F5F5F5] border border-[#E6E6E6] text-xs text-[#4D4D4D]">
+                    <div className="p-3 rounded-2xl bg-[#F5F5F5] dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#4D4D4D] dark:text-[#9DB8A3]">
                       Nenhuma ação disponível para o seu perfil (<strong>{user?.role}</strong>) nesta
                       etapa. Aguardando o próximo responsável no fluxo.
                     </div>
@@ -613,13 +708,13 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
 
                 {order.status === 'PEDIDO_RECEBIDO' && canTransition('EM_CRIACAO_ARTE') && (
                   <div className="space-y-3">
-                    <p className="text-xs text-[#4D4D4D]">
+                    <p className="text-xs text-[#4D4D4D] dark:text-[#9DB8A3]">
                       Este pedido acabou de chegar do Comercial. Assuma no Design para iniciar a criação da arte.
                     </p>
                     <button
                       disabled={submitting}
                       onClick={() => handleTransition('EM_CRIACAO_ARTE')}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] text-white text-xs font-bold hover:bg-[#078735] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] disabled:opacity-50 cursor-pointer"
                     >
                       Assumir e Iniciar Arte <ArrowRight className="w-4 h-4" />
                     </button>
@@ -629,24 +724,24 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 {order.status === 'EM_CRIACAO_ARTE' && canTransition('AGUARDANDO_APROVACAO_ARTE') && (
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-bold text-[#1A1A1A] mb-1">
+                      <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
                         URL / Preview da Arte (v{order.art_version})
                       </label>
                       <input
                         value={artUrl}
                         onChange={(e) => setArtUrl(e.target.value)}
-                        className="w-full px-3.5 py-2 rounded-full border border-[#E6E6E6] text-xs font-mono"
+                        className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs font-mono text-[#1A1A1A] dark:text-[#F2F7F3]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-[#1A1A1A] mb-1">
+                      <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
                         Observações para o Cliente
                       </label>
                       <input
                         value={artNotes}
                         onChange={(e) => setArtNotes(e.target.value)}
                         placeholder="Ex: Layout centralizado, cores Pantone conforme briefing"
-                        className="w-full px-3.5 py-2 rounded-full border border-[#E6E6E6] text-xs"
+                        className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                       />
                     </div>
                     <button
@@ -657,7 +752,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                           art_notes: artNotes,
                         })
                       }
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] text-white text-xs font-bold hover:bg-[#078735] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] disabled:opacity-50 cursor-pointer"
                     >
                       <Send className="w-4 h-4" /> Enviar Arte v{order.art_version} para Aprovação
                     </button>
@@ -666,14 +761,14 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
 
                 {order.status === 'AJUSTE_ARTE_SOLICITADO' && canTransition('EM_CRIACAO_ARTE') && (
                   <div className="space-y-3">
-                    <p className="text-xs text-orange-700 bg-orange-50 p-3 rounded-2xl border border-orange-200">
+                    <p className="text-xs text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-950/40 p-3 rounded-2xl border border-orange-200 dark:border-orange-800">
                       Cliente solicitou ajuste. Ao iniciar a revisão, a versão será incrementada para{' '}
                       <strong>v{order.art_version + 1}</strong>.
                     </p>
                     <button
                       disabled={submitting}
                       onClick={() => handleTransition('EM_CRIACAO_ARTE')}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
                     >
                       Iniciar Revisão (v{order.art_version + 1}) <ArrowRight className="w-4 h-4" />
                     </button>
@@ -682,20 +777,57 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
 
                 {order.status === 'AGUARDANDO_APROVACAO_ARTE' &&
                   (canTransition('ARTE_APROVADA') || canTransition('AJUSTE_ARTE_SOLICITADO')) && (
-                    <div className="space-y-3 p-4 rounded-2xl bg-[#99F90C]/15 border border-[#009C3B]/30">
-                      <p className="text-xs font-bold text-[#0E3801]">
-                        Revise o preview da arte v{order.art_version} ao lado e confirme sua decisão:
+                    <div className="space-y-3 p-4 rounded-2xl bg-[#99F90C]/15 dark:bg-[#0F2414] border border-[#009C3B]/30 dark:border-[#1D3B24]">
+                      <p className="text-xs font-bold text-[#0E3801] dark:text-[#99F90C]">
+                        Revise o preview da arte v{order.art_version} ao lado e confirme o checklist antes de aprovar:
                       </p>
+
+                      {canTransition('ARTE_APROVADA') && (
+                        <div className="bg-white/80 dark:bg-[#08140B] rounded-xl p-3 border border-[#009C3B]/20 dark:border-[#1D3B24] space-y-2">
+                          <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C]">
+                            Checklist Pré-Impressão Obrigatório
+                          </div>
+                          <label className="flex items-center gap-2 text-xs text-[#1A1A1A] dark:text-[#F2F7F3] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={chkSpelling}
+                              onChange={(e) => setChkSpelling(e.target.checked)}
+                              className="w-4 h-4 accent-[#009C3B]"
+                            />
+                            Ortografia, telefones e textos conferidos
+                          </label>
+                          <label className="flex items-center gap-2 text-xs text-[#1A1A1A] dark:text-[#F2F7F3] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={chkDimensions}
+                              onChange={(e) => setChkDimensions(e.target.checked)}
+                              className="w-4 h-4 accent-[#009C3B]"
+                            />
+                            Dimensões da sacola conferidas ({order.dimensions})
+                          </label>
+                          <label className="flex items-center gap-2 text-xs text-[#1A1A1A] dark:text-[#F2F7F3] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={chkColors}
+                              onChange={(e) => setChkColors(e.target.checked)}
+                              className="w-4 h-4 accent-[#009C3B]"
+                            />
+                            Cores de impressão conferidas ({order.print_colors})
+                          </label>
+                        </div>
+                      )}
+
                       <div className="flex flex-wrap gap-2">
                         {canTransition('ARTE_APROVADA') && (
                           <button
-                            disabled={submitting}
+                            disabled={submitting || !allChecklistOk}
                             onClick={() =>
                               handleTransition('ARTE_APROVADA', {
-                                comment: 'Arte aprovada diretamente pelo cliente no painel.',
+                                comment:
+                                  '[Checklist Pré-Impressão: Ortografia/telefones/textos OK • Dimensões da sacola OK • Cores de impressão OK] — Arte aprovada no painel.',
                               })
                             }
-                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] hover:bg-[#078735] text-white text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             <Check className="w-4 h-4" /> Aprovar Arte
                           </button>
@@ -707,7 +839,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                             value={rejectComment}
                             onChange={(e) => setRejectComment(e.target.value)}
                             placeholder="Descreva o ajuste desejado na arte..."
-                            className="flex-1 px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs"
+                            className="flex-1 px-3.5 py-2 rounded-full bg-white dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                           />
                           <button
                             disabled={submitting}
@@ -726,37 +858,101 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 {(order.status === 'ARTE_APROVADA' || order.status === 'ORCAMENTO_RECUSADO') &&
                   canTransition('AGUARDANDO_ORCAMENTO_CLICHERIA') && (
                     <div className="space-y-3">
+                      {clicherias.length > 0 && (
+                        <div>
+                          <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
+                            Selecionar Clicheria do Catálogo
+                          </label>
+                          <select
+                            value={
+                              clicherias.find(
+                                (c) =>
+                                  c.name.toLowerCase() === clicheriaName.trim().toLowerCase() &&
+                                  c.email.toLowerCase() === clicheriaEmail.trim().toLowerCase()
+                              )?.id || ''
+                            }
+                            onChange={(e) => {
+                              const picked = clicherias.find((c) => c.id === e.target.value);
+                              if (picked) {
+                                setClicheriaName(picked.name);
+                                setClicheriaEmail(picked.email);
+                                setSaveClicheriaToCatalog(false);
+                              }
+                            }}
+                            className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                          >
+                            <option value="">-- Digitar nova ou escolher cadastrada --</option>
+                            {clicherias.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name} ({c.email})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-bold text-[#1A1A1A] mb-1">
+                          <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
                             Nome da Clicheria *
                           </label>
                           <input
                             value={clicheriaName}
                             onChange={(e) => setClicheriaName(e.target.value)}
-                            className="w-full px-3.5 py-2 rounded-full border border-[#E6E6E6] text-xs"
+                            placeholder="Ex: Clicheria Paulista"
+                            className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-[#1A1A1A] mb-1">
+                          <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
                             E-mail da Clicheria
                           </label>
                           <input
                             value={clicheriaEmail}
                             onChange={(e) => setClicheriaEmail(e.target.value)}
-                            className="w-full px-3.5 py-2 rounded-full border border-[#E6E6E6] text-xs"
+                            placeholder="orcamentos@clicheria.com.br"
+                            className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                           />
                         </div>
                       </div>
+
+                      {clicheriaName.trim() &&
+                        clicheriaEmail.trim() &&
+                        !clicherias.some(
+                          (c) => c.email.toLowerCase() === clicheriaEmail.trim().toLowerCase()
+                        ) && (
+                          <label className="flex items-center gap-2 text-xs text-[#4D4D4D] dark:text-[#9DB8A3] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={saveClicheriaToCatalog}
+                              onChange={(e) => setSaveClicheriaToCatalog(e.target.checked)}
+                              className="w-4 h-4 accent-[#009C3B]"
+                            />
+                            Salvar esta clicheria no catálogo para futuros pedidos
+                          </label>
+                        )}
+
                       <button
                         disabled={submitting}
-                        onClick={() =>
-                          handleTransition('AGUARDANDO_ORCAMENTO_CLICHERIA', {
+                        onClick={async () => {
+                          if (saveClicheriaToCatalog && clicheriaName.trim() && clicheriaEmail.trim()) {
+                            try {
+                              const saved = await api.createClicheria({
+                                name: clicheriaName.trim(),
+                                email: clicheriaEmail.trim(),
+                              });
+                              setClicherias((prev) => [...prev, saved.clicheria]);
+                              setSaveClicheriaToCatalog(false);
+                            } catch {
+                              // non-blocking
+                            }
+                          }
+                          await handleTransition('AGUARDANDO_ORCAMENTO_CLICHERIA', {
                             clicheria_name: clicheriaName,
                             clicheria_email: clicheriaEmail,
-                          })
-                        }
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
+                          });
+                        }}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
                       >
                         Solicitar Orçamento à Clicheria <ArrowRight className="w-4 h-4" />
                       </button>
@@ -766,12 +962,12 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 {order.status === 'AGUARDANDO_ORCAMENTO_CLICHERIA' &&
                   canTransition('ORCAMENTO_RECEBIDO') && (
                     <div className="space-y-3">
-                      <p className="text-xs text-[#4D4D4D]">
+                      <p className="text-xs text-[#4D4D4D] dark:text-[#9DB8A3]">
                         Informe o valor e o prazo de produção do clichê para enviar ao cliente:
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                          <label className="block text-xs font-bold text-[#1A1A1A] mb-1">
+                          <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
                             Valor (R$) *
                           </label>
                           <input
@@ -780,11 +976,11 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                             value={quoteValue}
                             onChange={(e) => setQuoteValue(e.target.value)}
                             placeholder="650.00"
-                            className="w-full px-3.5 py-2 rounded-full border border-[#E6E6E6] text-xs"
+                            className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-[#1A1A1A] mb-1">
+                          <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
                             Prazo (dias úteis) *
                           </label>
                           <input
@@ -792,18 +988,18 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                             value={quoteDays}
                             onChange={(e) => setQuoteDays(e.target.value)}
                             placeholder="5"
-                            className="w-full px-3.5 py-2 rounded-full border border-[#E6E6E6] text-xs"
+                            className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-[#1A1A1A] mb-1">
+                          <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
                             Observações
                           </label>
                           <input
                             value={quoteNotes}
                             onChange={(e) => setQuoteNotes(e.target.value)}
                             placeholder="Fotopolímero 1.7mm"
-                            className="w-full px-3.5 py-2 rounded-full border border-[#E6E6E6] text-xs"
+                            className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                           />
                         </div>
                       </div>
@@ -816,7 +1012,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                             quote_notes: quoteNotes,
                           })
                         }
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
                       >
                         Enviar Orçamento Recebido <ArrowRight className="w-4 h-4" />
                       </button>
@@ -826,12 +1022,12 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 {order.status === 'ORCAMENTO_RECEBIDO' &&
                   canTransition('AGUARDANDO_APROVACAO_ORCAMENTO') && (
                     <div className="space-y-3">
-                      <div className="p-3.5 rounded-2xl bg-[#F5F5F5] border border-[#E6E6E6] flex items-center justify-between">
+                      <div className="p-3.5 rounded-2xl bg-[#F5F5F5] dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] flex items-center justify-between">
                         <div>
-                          <span className="text-xs text-[#4D4D4D] block">
+                          <span className="text-xs text-[#4D4D4D] dark:text-[#9DB8A3] block">
                             Orçamento da {order.clicheria_name}
                           </span>
-                          <span className="text-lg font-extrabold text-[#0E3801]">
+                          <span className="text-lg font-extrabold text-[#0E3801] dark:text-[#99F90C]">
                             {formatBRL(order.quote_value_brl)} • {order.quote_lead_time_days} dias úteis
                           </span>
                         </div>
@@ -839,7 +1035,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                       <button
                         disabled={submitting}
                         onClick={() => handleTransition('AGUARDANDO_APROVACAO_ORCAMENTO')}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
                       >
                         <Send className="w-4 h-4" /> Enviar Orçamento para Aprovação do Cliente
                       </button>
@@ -848,8 +1044,8 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
 
                 {order.status === 'AGUARDANDO_APROVACAO_ORCAMENTO' &&
                   (canTransition('ORCAMENTO_APROVADO') || canTransition('ORCAMENTO_RECUSADO')) && (
-                    <div className="space-y-3 p-4 rounded-2xl bg-[#99F90C]/15 border border-[#009C3B]/30">
-                      <div className="text-xs text-[#0E3801]">
+                    <div className="space-y-3 p-4 rounded-2xl bg-[#99F90C]/15 dark:bg-[#0F2414] border border-[#009C3B]/30 dark:border-[#1D3B24]">
+                      <div className="text-xs text-[#0E3801] dark:text-[#99F90C]">
                         Orçamento recebido: <strong>{formatBRL(order.quote_value_brl)}</strong> • Prazo:{' '}
                         <strong>{order.quote_lead_time_days} dias úteis</strong>
                       </div>
@@ -862,7 +1058,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                                 comment: 'Orçamento aprovado pelo cliente no painel.',
                               })
                             }
-                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] hover:bg-[#078735] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                           >
                             <Check className="w-4 h-4" /> Aprovar Orçamento
                           </button>
@@ -874,7 +1070,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                             value={rejectComment}
                             onChange={(e) => setRejectComment(e.target.value)}
                             placeholder="Motivo da recusa do orçamento..."
-                            className="flex-1 px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs"
+                            className="flex-1 px-3.5 py-2 rounded-full bg-white dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                           />
                           <button
                             disabled={submitting}
@@ -892,14 +1088,14 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
 
                 {order.status === 'ORCAMENTO_APROVADO' && canTransition('EM_PRODUCAO_CLICHE') && (
                   <div className="space-y-3">
-                    <p className="text-xs text-[#0E3801] bg-[#99F90C]/20 p-3 rounded-2xl border border-[#009C3B]/20">
+                    <p className="text-xs text-[#0E3801] dark:text-[#99F90C] bg-[#99F90C]/20 dark:bg-[#0F2414] p-3 rounded-2xl border border-[#009C3B]/20 dark:border-[#1D3B24]">
                       Cliente aprovou o valor de <strong>{formatBRL(order.quote_value_brl)}</strong>! Emita a
                       ordem final de produção para a {order.clicheria_name}.
                     </p>
                     <button
                       disabled={submitting}
                       onClick={() => handleTransition('EM_PRODUCAO_CLICHE')}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
                     >
                       Emitir Ordem de Produção <ArrowRight className="w-4 h-4" />
                     </button>
@@ -909,14 +1105,14 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 {order.status === 'EM_PRODUCAO_CLICHE' && canTransition('CLICHE_ENTREGUE') && (
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-bold text-[#1A1A1A] mb-1">
+                      <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
                         Código de Rastreio / Conferência no Recebimento
                       </label>
                       <input
                         value={deliveryTracking}
                         onChange={(e) => setDeliveryTracking(e.target.value)}
                         placeholder="Ex: Recebido na portaria, conferido"
-                        className="w-full px-3.5 py-2 rounded-full border border-[#E6E6E6] text-xs"
+                        className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                       />
                     </div>
                     <button
@@ -924,7 +1120,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                       onClick={() =>
                         handleTransition('CLICHE_ENTREGUE', { delivery_tracking: deliveryTracking })
                       }
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
                     >
                       Confirmar Entrega / Recebimento do Clichê <Check className="w-4 h-4" />
                     </button>
@@ -932,7 +1128,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 )}
 
                 {order.status === 'CLICHE_ENTREGUE' && (
-                  <div className="p-3.5 rounded-2xl bg-[#99F90C]/20 border border-[#009C3B]/30 text-[#0E3801] text-xs font-bold">
+                  <div className="p-3.5 rounded-2xl bg-[#99F90C]/20 dark:bg-emerald-950/60 border border-[#009C3B]/30 dark:border-emerald-800 text-[#0E3801] dark:text-[#99F90C] text-xs font-bold">
                     Clichê entregue e conferido! Fluxo concluído com sucesso.
                     {order.delivery_tracking && (
                       <div className="mt-1 font-normal">Registro: {order.delivery_tracking}</div>
@@ -941,11 +1137,11 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 )}
 
                 {canTransition('CANCELADO') && (
-                  <div className="pt-2 border-t border-[#E6E6E6]">
+                  <div className="pt-2 border-t border-[#E6E6E6] dark:border-[#1D3B24]">
                     {!showCancel ? (
                       <button
                         onClick={() => setShowCancel(true)}
-                        className="inline-flex items-center gap-1 text-xs text-[#4D4D4D] hover:text-rose-600 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs text-[#4D4D4D] dark:text-[#9DB8A3] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                       >
                         <Ban className="w-3.5 h-3.5" /> Cancelar pedido
                       </button>
@@ -955,7 +1151,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                           value={cancelReason}
                           onChange={(e) => setCancelReason(e.target.value)}
                           placeholder="Motivo do cancelamento..."
-                          className="flex-1 px-3.5 py-1.5 rounded-full border border-rose-200 text-xs"
+                          className="flex-1 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#0F2414] border border-rose-200 dark:border-rose-800 text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                         />
                         <button
                           disabled={submitting}
@@ -966,7 +1162,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                         </button>
                         <button
                           onClick={() => setShowCancel(false)}
-                          className="px-3 py-1.5 text-xs text-[#4D4D4D]"
+                          className="px-3 py-1.5 text-xs text-[#4D4D4D] dark:text-[#9DB8A3] cursor-pointer"
                         >
                           Voltar
                         </button>
@@ -1033,25 +1229,25 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
               )}
 
               {/* Auditable Timeline */}
-              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <div className="bg-white dark:bg-[#08140B] rounded-xl border border-slate-200 dark:border-[#1D3B24] p-4 space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#9DB8A3] flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5" /> Histórico Auditável do Pedido
                 </h3>
                 <div className="space-y-3">
                   {events.map((evt) => (
-                    <div key={evt.id} className="flex gap-3 text-xs border-l-2 border-emerald-200 pl-3 py-0.5">
+                    <div key={evt.id} className="flex gap-3 text-xs border-l-2 border-emerald-200 dark:border-[#1D3B24] pl-3 py-0.5">
                       <div className="flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-slate-800">
+                          <span className="font-bold text-slate-800 dark:text-[#F2F7F3]">
                             {evt.actor_name}{' '}
-                            <span className="font-normal text-slate-400">({evt.actor_role})</span>
+                            <span className="font-normal text-slate-400 dark:text-[#9DB8A3]">({evt.actor_role})</span>
                           </span>
-                          <span className="text-[11px] text-slate-400">
+                          <span className="text-[11px] text-slate-400 dark:text-[#9DB8A3]">
                             {formatDateTime(evt.created_at)}
                           </span>
                         </div>
-                        <p className="text-slate-600 mt-0.5">{evt.comment}</p>
-                        <span className="inline-block mt-1 text-[10px] font-mono text-slate-400">
+                        <p className="text-slate-600 dark:text-[#A7C4AE] mt-0.5">{evt.comment}</p>
+                        <span className="inline-block mt-1 text-[10px] font-mono text-slate-400 dark:text-[#9DB8A3]/70">
                           {evt.from_status ? `${evt.from_status} → ` : ''}
                           {evt.to_status}
                         </span>

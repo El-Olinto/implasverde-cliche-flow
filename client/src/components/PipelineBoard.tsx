@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { Order } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { formatBRL, formatDateTime } from '../api';
-import { ArrowRight, Clock, Palette, UserCheck, Factory } from 'lucide-react';
+import { ArrowRight, Clock, Palette, UserCheck, Factory, AlertTriangle } from 'lucide-react';
+import { getOrderSlaInfo } from '../utils/sla';
 
 interface PipelineBoardProps {
   orders: Order[];
@@ -51,19 +52,34 @@ const KANBAN_COLUMNS = [
 ];
 
 function OrderCard({ order, onSelectOrder }: { order: Order; onSelectOrder: (o: Order) => void }) {
+  const sla = getOrderSlaInfo(order);
   return (
     <button
       type="button"
       onClick={() => onSelectOrder(order)}
-      className="w-full text-left min-h-[44px] bg-white dark:bg-[#0F2414] rounded-xl p-3.5 border border-slate-200 dark:border-[#1D3B24] shadow-xs hover:shadow-md hover:border-emerald-300 dark:hover:border-[#00A63C] cursor-pointer transition-all group"
+      className={`w-full text-left min-h-[44px] bg-white dark:bg-[#0F2414] rounded-xl p-3.5 border shadow-xs hover:shadow-md cursor-pointer transition-all group ${
+        sla.isDelayed
+          ? 'border-rose-300 dark:border-rose-700/80 hover:border-rose-400'
+          : 'border-slate-200 dark:border-[#1D3B24] hover:border-emerald-300 dark:hover:border-[#00A63C]'
+      }`}
     >
       <div className="flex items-center justify-between gap-2 mb-2">
         <span className="text-xs font-bold text-slate-500 dark:text-[#9DB8A3]">{order.code}</span>
-        {order.cliche_code && (
-          <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-[#08140B] text-emerald-700 dark:text-[#99F90C] border border-emerald-100 dark:border-[#1D3B24]">
-            {order.cliche_code}
-          </span>
-        )}
+        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          {sla.isDelayed && (
+            <span
+              title={sla.reason}
+              className="inline-flex items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+            >
+              <AlertTriangle className="w-3 h-3" /> {sla.badgeLabel}
+            </span>
+          )}
+          {order.cliche_code && (
+            <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-[#08140B] text-emerald-700 dark:text-[#99F90C] border border-emerald-100 dark:border-[#1D3B24]">
+              {order.cliche_code}
+            </span>
+          )}
+        </div>
       </div>
 
       <h4 className="font-bold text-slate-900 dark:text-[#F2F7F3] text-sm group-hover:text-emerald-700 dark:group-hover:text-[#99F90C] transition-colors">
@@ -118,14 +134,26 @@ export function PipelineBoard({ orders, viewMode, onSelectOrder }: PipelineBoard
                   </td>
                 </tr>
               ) : (
-                orders.map((order) => (
+                orders.map((order) => {
+                  const sla = getOrderSlaInfo(order);
+                  return (
                   <tr
                     key={order.id}
                     onClick={() => onSelectOrder(order)}
                     className="hover:bg-slate-50/80 dark:hover:bg-[#132D19] cursor-pointer transition-colors"
                   >
                     <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-900 dark:text-[#F2F7F3]">{order.code}</div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-slate-900 dark:text-[#F2F7F3]">{order.code}</span>
+                        {sla.isDelayed && (
+                          <span
+                            title={sla.reason}
+                            className="inline-flex items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+                          >
+                            <AlertTriangle className="w-3 h-3" /> {sla.badgeLabel}
+                          </span>
+                        )}
+                      </div>
                       {order.cliche_code && (
                         <div className="text-[11px] font-mono text-emerald-700 dark:text-[#99F90C]">
                           {order.cliche_code}
@@ -167,7 +195,8 @@ export function PipelineBoard({ orders, viewMode, onSelectOrder }: PipelineBoard
                       </button>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

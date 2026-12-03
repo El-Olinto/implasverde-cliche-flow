@@ -21,8 +21,11 @@ import {
   Moon,
   Menu,
   X,
+  AlertTriangle,
+  Building2,
 } from 'lucide-react';
 import { api, formatBRL } from '../api';
+import { getOrderSlaInfo } from '../utils/sla';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import type { Order, OrdersListResponse, Role } from '../types';
@@ -194,6 +197,8 @@ export function DashboardPage() {
     user?.role === 'CLIENTE' || user?.role === 'CLICHERIA' ? 'table' : 'kanban'
   );
   const [search, setSearch] = useState('');
+  const [onlyDelayed, setOnlyDelayed] = useState(false);
+  const [clientFilter, setClientFilter] = useState('ALL');
   const [showNewModal, setShowNewModal] = useState(false);
   const [showUsersModal, setShowUsersModal] = useState(false);
   const [showChatDrawer, setShowChatDrawer] = useState(false);
@@ -289,6 +294,25 @@ export function DashboardPage() {
     quotedOrders.length > 0
       ? quotedOrders.reduce((acc, o) => acc + (o.quote_value_brl || 0), 0) / quotedOrders.length
       : null;
+
+  const allOrders = data?.orders || [];
+  const delayedCount = allOrders.filter((o) => getOrderSlaInfo(o).isDelayed).length;
+  const uniqueClients = Array.from(
+    new Set(
+      allOrders
+        .map((o) => (o.client_company || o.client_name || '').trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+  const displayedOrders = allOrders.filter((o) => {
+    if (onlyDelayed && !getOrderSlaInfo(o).isDelayed) return false;
+    if (clientFilter !== 'ALL') {
+      const label = (o.client_company || o.client_name || '').trim();
+      if (label !== clientFilter) return false;
+    }
+    return true;
+  });
 
   return (
     <div className="min-h-screen bg-[#F5F5F5] dark:bg-[#08140B] flex flex-col transition-colors">
@@ -684,7 +708,7 @@ export function DashboardPage() {
         </div>
 
         {/* Filters & View Switcher */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0F2414] p-3 rounded-2xl border border-[#E6E6E6] dark:border-[#1D3B24] shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white dark:bg-[#0F2414] p-3 rounded-2xl border border-[#E6E6E6] dark:border-[#1D3B24] shadow-xs">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0 sm:flex-wrap">
             {filters.map((f) => (
               <button
@@ -700,15 +724,61 @@ export function DashboardPage() {
                 {f.label}
               </button>
             ))}
+
+            <button
+              type="button"
+              onClick={() => setOnlyDelayed((v) => !v)}
+              className={`min-h-[40px] sm:min-h-0 shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer border ${
+                onlyDelayed
+                  ? 'bg-rose-600 text-white border-rose-600'
+                  : delayedCount > 0
+                  ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-950/80'
+                  : 'bg-[#F5F5F5] dark:bg-[#08140B] text-[#4D4D4D] dark:text-[#9DB8A3] border-transparent hover:bg-[#E6E6E6] dark:hover:bg-[#132D19]'
+              }`}
+              title="Pedidos aguardando cliente (>48h) ou clicheria (>72h)"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              Atrasados (SLA)
+              {delayedCount > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
+                    onlyDelayed
+                      ? 'bg-white text-rose-700'
+                      : 'bg-rose-600 text-white'
+                  }`}
+                >
+                  {delayedCount}
+                </span>
+              )}
+            </button>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto">
+            {uniqueClients.length > 0 && (
+              <div className="relative flex-1 sm:flex-initial">
+                <Building2 className="w-3.5 h-3.5 text-[#4D4D4D] dark:text-[#9DB8A3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  value={clientFilter}
+                  onChange={(e) => setClientFilter(e.target.value)}
+                  aria-label="Filtrar por Cliente ou Empresa"
+                  className="w-full sm:w-48 min-h-[40px] sm:min-h-0 pl-8 pr-3 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-xs font-semibold text-[#1A1A1A] dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#00A63C]"
+                >
+                  <option value="ALL">Todos os Clientes</option>
+                  {uniqueClients.map((clientName) => (
+                    <option key={clientName} value={clientName}>
+                      {clientName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <form onSubmit={handleSearchSubmit} className="relative flex-1 sm:w-64">
               <Search className="w-4 h-4 text-[#4D4D4D] dark:text-[#9DB8A3] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar cliente, IMP-2026..."
+                placeholder="Buscar cliente, IMP-2026, IMP0001-N..."
                 className="w-full min-h-[40px] sm:min-h-0 pl-9 pr-3.5 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#9DB8A3]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#00A63C]"
               />
             </form>
@@ -744,7 +814,7 @@ export function DashboardPage() {
 
         {/* Main Pipeline */}
         <PipelineBoard
-          orders={data?.orders || []}
+          orders={displayedOrders}
           viewMode={viewMode}
           onSelectOrder={(o: Order) => setSelectedOrderId(o.id)}
         />

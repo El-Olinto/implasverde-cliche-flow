@@ -16,6 +16,9 @@ export function ClientPortalPage() {
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [doneMessage, setDoneMessage] = useState('');
+  const [chkSpelling, setChkSpelling] = useState(false);
+  const [chkDimensions, setChkDimensions] = useState(false);
+  const [chkColors, setChkColors] = useState(false);
 
   async function load() {
     if (!token) return;
@@ -39,6 +42,11 @@ export function ClientPortalPage() {
 
   async function respond(action: 'APPROVE' | 'REJECT') {
     if (!token) return;
+    const isArt = order?.status === 'AGUARDANDO_APROVACAO_ARTE';
+    if (action === 'APPROVE' && isArt && (!chkSpelling || !chkDimensions || !chkColors)) {
+      setError('Confirme todos os itens do checklist pré-impressão antes de aprovar a arte.');
+      return;
+    }
     if (action === 'REJECT' && !comment.trim()) {
       setError('Por favor, descreva o motivo ou os ajustes desejados no campo abaixo.');
       return;
@@ -46,10 +54,15 @@ export function ClientPortalPage() {
     setSubmitting(true);
     setError('');
     try {
+      const checklistNote =
+        action === 'APPROVE' && isArt
+          ? '[Checklist Pré-Impressão: Ortografia/telefones/textos OK • Dimensões da sacola OK • Cores de impressão OK]'
+          : '';
+      const finalComment = [checklistNote, comment.trim()].filter(Boolean).join(' — ');
       await api.respondClientPortal(token, {
         action,
         actor_name: actorName || order?.client_name || 'Cliente',
-        comment: comment.trim(),
+        comment: finalComment,
       });
       setDoneMessage(
         action === 'APPROVE'
@@ -219,11 +232,49 @@ export function ClientPortalPage() {
                 />
               </div>
 
+              {isArtApproval && (
+                <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-2.5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+                    Checklist Pré-Impressão Obrigatório
+                  </p>
+                  <label className="flex items-center gap-2.5 text-xs text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={chkSpelling}
+                      onChange={(e) => setChkSpelling(e.target.checked)}
+                      className="w-4 h-4 rounded accent-emerald-600"
+                    />
+                    Ortografia, telefones e textos conferidos
+                  </label>
+                  <label className="flex items-center gap-2.5 text-xs text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={chkDimensions}
+                      onChange={(e) => setChkDimensions(e.target.checked)}
+                      className="w-4 h-4 rounded accent-emerald-600"
+                    />
+                    Dimensões da sacola conferidas ({order.dimensions})
+                  </label>
+                  <label className="flex items-center gap-2.5 text-xs text-slate-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={chkColors}
+                      onChange={(e) => setChkColors(e.target.checked)}
+                      className="w-4 h-4 rounded accent-emerald-600"
+                    />
+                    Cores de impressão conferidas ({order.print_colors})
+                  </label>
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-3">
                 <button
-                  disabled={submitting}
+                  disabled={
+                    submitting ||
+                    (isArtApproval && (!chkSpelling || !chkDimensions || !chkColors))
+                  }
                   onClick={() => respond('APPROVE')}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 disabled:opacity-50 shadow-sm"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm cursor-pointer"
                 >
                   <ThumbsUp className="w-4 h-4" />
                   {isArtApproval ? 'Aprovar Arte' : 'Aprovar Orçamento'}

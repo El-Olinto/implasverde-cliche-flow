@@ -99,6 +99,7 @@ export interface Order {
   code: string;
   cliche_code?: string;
   client_name: string;
+  client_company?: string;
   client_email: string;
   client_phone: string;
   client_user_id?: string | null;
@@ -223,11 +224,33 @@ export interface EmailLog {
   created_at: string;
 }
 
+export interface SmtpSettings {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  has_password?: boolean;
+  pass?: string;
+  clear_password?: boolean;
+  from_name: string;
+  from_email: string;
+}
+
 export interface SiteSettings {
   site_name: string;
   announcement_banner: string;
   allow_client_registration: boolean;
   smtp_from_name: string;
+  smtp?: SmtpSettings;
+}
+
+export interface ClicheriaCatalogItem {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  notes?: string;
+  created_at: string;
 }
 
 export interface DevOverview {

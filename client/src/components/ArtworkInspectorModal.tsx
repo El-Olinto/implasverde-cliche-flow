@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Move,
   FileImage,
+  Columns2,
 } from 'lucide-react';
 import { api, formatDateTime } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -65,12 +66,29 @@ export function ArtworkInspectorModal({
   const imgRef = useRef<HTMLImageElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
 
-  const artSrc =
+  const artHistory = order.art_history || [];
+  const hasMultipleVersions = artHistory.length >= 2;
+  const [selectedVersion, setSelectedVersion] = useState<number>(order.art_version);
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareLeftVersion, setCompareLeftVersion] = useState<number>(() =>
+    artHistory.length >= 2 ? artHistory[artHistory.length - 2].version : order.art_version
+  );
+  const [compareRightVersion, setCompareRightVersion] = useState<number>(() =>
+    artHistory.length >= 1 ? artHistory[artHistory.length - 1].version : order.art_version
+  );
+
+  const selectedHistoryItem = artHistory.find((h) => h.version === selectedVersion);
+  const defaultArtSrc =
     order.art_preview_url ||
     order.art_url ||
     `/api/assets/bag-preview.svg?title=${encodeURIComponent(order.client_name)}&tag=${encodeURIComponent(order.dimensions)}`;
+  const artSrc = selectedHistoryItem?.url || defaultArtSrc;
+
+  const leftCompareItem = artHistory.find((h) => h.version === compareLeftVersion);
+  const rightCompareItem = artHistory.find((h) => h.version === compareRightVersion);
 
   const isSvg =
+    selectedHistoryItem?.mimeType === 'image/svg+xml' ||
     order.art_metadata?.mimeType === 'image/svg+xml' ||
     artSrc.toLowerCase().includes('.svg');
 
@@ -364,6 +382,39 @@ export function ArtworkInspectorModal({
             <Grid className="w-3.5 h-3.5" /> Grade & Margem
           </button>
 
+          {artHistory.length > 0 && (
+            <select
+              value={selectedVersion}
+              onChange={(e) => {
+                setSelectedVersion(Number(e.target.value));
+                setCompareMode(false);
+              }}
+              aria-label="Selecionar versão da arte"
+              className="px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#99F90C]"
+            >
+              {artHistory.map((h) => (
+                <option key={h.version} value={h.version}>
+                  Versão v{h.version} {h.version === order.art_version ? '(Atual)' : ''}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {hasMultipleVersions && (
+            <button
+              type="button"
+              onClick={() => setCompareMode((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                compareMode
+                  ? 'bg-[#99F90C] border-[#99F90C] text-[#0E3801]'
+                  : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
+              }`}
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              {compareMode ? 'Sair da Comparação' : 'Comparar Versões'}
+            </button>
+          )}
+
           <button
             onClick={() => {
               setPinMode((v) => !v);
@@ -383,7 +434,61 @@ export function ArtworkInspectorModal({
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-        {/* Canvas Viewport */}
+        {compareMode && hasMultipleVersions ? (
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-3 p-4 overflow-y-auto bg-[#08140B]">
+            {[
+              {
+                label: 'Versão A (Anterior)',
+                version: compareLeftVersion,
+                setVersion: setCompareLeftVersion,
+                item: leftCompareItem,
+              },
+              {
+                label: 'Versão B (Comparada)',
+                version: compareRightVersion,
+                setVersion: setCompareRightVersion,
+                item: rightCompareItem,
+              },
+            ].map((pane, idx) => (
+              <div
+                key={idx}
+                className="flex flex-col rounded-2xl border border-[#1D3B24] bg-[#0F2414] overflow-hidden"
+              >
+                <div className="px-4 py-2.5 border-b border-[#1D3B24] flex items-center justify-between gap-2 bg-[#08140B]">
+                  <span className="text-xs font-bold text-[#99F90C]">{pane.label}</span>
+                  <select
+                    value={pane.version}
+                    onChange={(e) => pane.setVersion(Number(e.target.value))}
+                    className="px-3 py-1 rounded-full bg-[#142E19] border border-[#1D3B24] text-xs font-bold text-[#F2F7F3]"
+                  >
+                    {artHistory.map((h) => (
+                      <option key={h.version} value={h.version}>
+                        v{h.version} — {h.filename}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div
+                  className="flex-1 min-h-[280px] p-4 flex items-center justify-center"
+                  style={bgStyle[bgMode]}
+                >
+                  <img
+                    src={pane.item?.url || defaultArtSrc}
+                    alt={`Versão v${pane.version}`}
+                    className="max-h-[62vh] w-auto object-contain rounded-lg shadow-xl"
+                  />
+                </div>
+                {pane.item && (
+                  <div className="px-4 py-2 border-t border-[#1D3B24] text-[11px] text-[#9DB8A3] flex items-center justify-between">
+                    <span className="truncate">{pane.item.filename}</span>
+                    <span>{formatDateTime(pane.item.uploaded_at)}</span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+        /* Canvas Viewport */
         <div
           ref={viewportRef}
           onWheel={handleWheel}
@@ -495,6 +600,7 @@ export function ArtworkInspectorModal({
             )}
           </div>
         </div>
+        )}
 
         {/* Right Side Panel: Annotations & History */}
         <div className="w-full lg:w-96 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col max-h-[38vh] lg:max-h-none">

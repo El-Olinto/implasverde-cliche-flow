@@ -19,10 +19,12 @@ import {
   Clock,
   Check,
   XCircle,
+  Factory,
+  Send,
 } from 'lucide-react';
 import { api, formatDateTime } from '../api';
 import { useAuth } from '../context/AuthContext';
-import type { DevOverview, Role, SiteSettings, User } from '../types';
+import type { ClicheriaCatalogItem, DevOverview, Role, SiteSettings, User } from '../types';
 
 interface DevControlPanelModalProps {
   onClose: () => void;
@@ -30,7 +32,7 @@ interface DevControlPanelModalProps {
   onUsersUpdated?: () => void;
 }
 
-type TabId = 'users' | 'settings' | 'database';
+type TabId = 'users' | 'settings' | 'clicherias' | 'database';
 
 const ALL_ROLES: Role[] = ['COMERCIAL', 'DESIGN', 'CLIENTE', 'CLICHERIA', 'GESTOR', 'DEV'];
 
@@ -70,12 +72,22 @@ export function DevControlPanelModal({
   const [newPasswordValue, setNewPasswordValue] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
 
-  // Tab 2: Site Settings
+  // Tab 2: Site Settings & SMTP
   const [settingsForm, setSettingsForm] = useState<SiteSettings>({
     site_name: 'Implasverde Clichê Flow',
     announcement_banner: '',
     allow_client_registration: true,
     smtp_from_name: 'Implasverde Clichê Flow',
+    smtp: {
+      host: '',
+      port: 587,
+      secure: false,
+      user: '',
+      has_password: false,
+      pass: '',
+      from_name: 'Implasverde Clichê Flow',
+      from_email: '',
+    },
   });
   const [smtpInfo, setSmtpInfo] = useState<{ configured: boolean; host: string | null }>({
     configured: false,
@@ -83,6 +95,15 @@ export function DevControlPanelModal({
   });
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [testEmailTo, setTestEmailTo] = useState(currentUser?.email || '');
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [testEmailStatus, setTestEmailStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Tab 3: Clicherias Catalog
+  const [clicherias, setClicherias] = useState<ClicheriaCatalogItem[]>([]);
+  const [loadingClicherias, setLoadingClicherias] = useState(true);
+  const [savingClicheria, setSavingClicheria] = useState(false);
+  const [newClicheria, setNewClicheria] = useState({ name: '', email: '', phone: '', notes: '' });
 
   // Tab 3: Database, Sessions & Backup
   const [overview, setOverview] = useState<DevOverview | null>(null);
@@ -115,12 +136,36 @@ export function DevControlPanelModal({
     setLoadingSettings(true);
     try {
       const res = await api.getDevSettings();
-      setSettingsForm(res.settings);
+      setSettingsForm({
+        ...res.settings,
+        smtp: {
+          host: res.settings.smtp?.host || '',
+          port: res.settings.smtp?.port || 587,
+          secure: Boolean(res.settings.smtp?.secure),
+          user: res.settings.smtp?.user || '',
+          has_password: Boolean(res.settings.smtp?.has_password),
+          pass: '',
+          from_name: res.settings.smtp?.from_name || res.settings.smtp_from_name || 'Implasverde Clichê Flow',
+          from_email: res.settings.smtp?.from_email || '',
+        },
+      });
       setSmtpInfo({ configured: res.smtp_configured, host: res.smtp_host });
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar configurações.');
     } finally {
       setLoadingSettings(false);
+    }
+  }
+
+  async function loadClicherias() {
+    setLoadingClicherias(true);
+    try {
+      const res = await api.listClicherias();
+      setClicherias(res.clicherias || []);
+    } catch (err: any) {
+      setError(err.message || 'Erro ao carregar catálogo de clicherias.');
+    } finally {
+      setLoadingClicherias(false);
     }
   }
 
@@ -139,6 +184,7 @@ export function DevControlPanelModal({
   useEffect(() => {
     loadUsers();
     loadSettings();
+    loadClicherias();
     loadOverview();
   }, []);
 
@@ -280,13 +326,76 @@ export function DevControlPanelModal({
     setSavingSettings(true);
     try {
       const res = await api.updateDevSettings(settingsForm);
-      setSettingsForm(res.settings);
+      setSettingsForm({
+        ...res.settings,
+        smtp: {
+          host: res.settings.smtp?.host || '',
+          port: res.settings.smtp?.port || 587,
+          secure: Boolean(res.settings.smtp?.secure),
+          user: res.settings.smtp?.user || '',
+          has_password: Boolean(res.settings.smtp?.has_password),
+          pass: '',
+          from_name: res.settings.smtp?.from_name || res.settings.smtp_from_name || 'Implasverde Clichê Flow',
+          from_email: res.settings.smtp?.from_email || '',
+        },
+      });
+      if (res.smtp_configured !== undefined) {
+        setSmtpInfo({ configured: res.smtp_configured, host: res.smtp_host ?? null });
+      }
       onSettingsUpdated?.(res.settings);
-      setSuccess('Configurações do site salvas com sucesso.');
+      setSuccess('Configurações do site e SMTP salvas com sucesso.');
     } catch (err: any) {
       setError(err.message || 'Erro ao salvar configurações.');
     } finally {
       setSavingSettings(false);
+    }
+  }
+
+  async function handleTestEmail() {
+    clearFeedback();
+    setTestEmailStatus(null);
+    setTestingEmail(true);
+    try {
+      const res = await api.testDevEmail(testEmailTo.trim() || undefined);
+      setTestEmailStatus({
+        ok: true,
+        text: res.message || 'E-mail de teste enviado com sucesso!',
+      });
+      await loadOverview();
+    } catch (err: any) {
+      setTestEmailStatus({
+        ok: false,
+        text: err.message || 'Falha ao enviar e-mail de teste.',
+      });
+    } finally {
+      setTestingEmail(false);
+    }
+  }
+
+  async function handleCreateClicheria(e: React.FormEvent) {
+    e.preventDefault();
+    clearFeedback();
+    setSavingClicheria(true);
+    try {
+      await api.createClicheria(newClicheria);
+      setNewClicheria({ name: '', email: '', phone: '', notes: '' });
+      setSuccess('Clicheria salva no catálogo.');
+      await loadClicherias();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao salvar clicheria.');
+    } finally {
+      setSavingClicheria(false);
+    }
+  }
+
+  async function handleDeleteClicheria(item: ClicheriaCatalogItem) {
+    clearFeedback();
+    try {
+      await api.deleteClicheria(item.id);
+      setSuccess(`Clicheria "${item.name}" removida do catálogo.`);
+      await loadClicherias();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao remover clicheria.');
     }
   }
 
@@ -400,7 +509,23 @@ export function DevControlPanelModal({
                 : 'bg-white dark:bg-[#0F2414] text-[#4D4D4D] dark:text-[#9DB8A3] border border-[#E6E6E6] dark:border-[#1D3B24] hover:bg-slate-50 dark:hover:bg-[#132D19]'
             }`}
           >
-            <Settings className="w-4 h-4" /> Configurações do Site
+            <Settings className="w-4 h-4" /> Configurações & SMTP
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('clicherias');
+              clearFeedback();
+              loadClicherias();
+            }}
+            className={`min-h-[40px] shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+              activeTab === 'clicherias'
+                ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white shadow-xs'
+                : 'bg-white dark:bg-[#0F2414] text-[#4D4D4D] dark:text-[#9DB8A3] border border-[#E6E6E6] dark:border-[#1D3B24] hover:bg-slate-50 dark:hover:bg-[#132D19]'
+            }`}
+          >
+            <Factory className="w-4 h-4" /> Catálogo de Clicherias ({clicherias.length})
           </button>
 
           <button
@@ -794,27 +919,195 @@ export function DevControlPanelModal({
                     </button>
                   </div>
 
-                  <div className="bg-white dark:bg-[#08140B] rounded-2xl p-4 border border-[#E6E6E6] dark:border-[#1D3B24] flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <Mail className="w-5 h-5 text-[#009C3B] dark:text-[#99F90C]" />
-                      <div>
-                        <div className="text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">Status do Servidor SMTP</div>
-                        <div className="text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">
-                          {smtpInfo.configured
-                            ? `Configurado (${smtpInfo.host})`
-                            : 'Modo Simulado (configure SMTP_HOST, SMTP_USER e SMTP_PASS no ambiente)'}
+                  <div className="bg-white dark:bg-[#08140B] rounded-2xl p-4 border border-[#E6E6E6] dark:border-[#1D3B24] space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <Mail className="w-5 h-5 text-[#009C3B] dark:text-[#99F90C]" />
+                        <div>
+                          <div className="text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">
+                            Configuração de E-mail Real (SMTP / Nodemailer)
+                          </div>
+                          <div className="text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">
+                            {smtpInfo.configured
+                              ? `Configurado (${smtpInfo.host})`
+                              : 'Modo Simulado (preencha Host, Usuário e Senha abaixo para envio real)'}
+                          </div>
                         </div>
                       </div>
+                      <span
+                        className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
+                          smtpInfo.configured
+                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                            : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        {smtpInfo.configured ? 'SMTP Ativo' : 'Simulado'}
+                      </span>
                     </div>
-                    <span
-                      className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
-                        smtpInfo.configured
-                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
-                          : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
-                      }`}
-                    >
-                      {smtpInfo.configured ? 'SMTP Ativo' : 'Simulado'}
-                    </span>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-bold text-[#4D4D4D] dark:text-[#A7C4AE] mb-1">
+                          Host SMTP (ex: smtp.gmail.com)
+                        </label>
+                        <input
+                          value={settingsForm.smtp?.host || ''}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              smtp: { ...(settingsForm.smtp as any), host: e.target.value },
+                            })
+                          }
+                          placeholder="smtp.gmail.com"
+                          className="w-full px-3.5 py-2 rounded-full bg-[#F5F5F5] dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#4D4D4D] dark:text-[#A7C4AE] mb-1">
+                          Porta (587 / 465)
+                        </label>
+                        <input
+                          type="number"
+                          value={settingsForm.smtp?.port || 587}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              smtp: { ...(settingsForm.smtp as any), port: Number(e.target.value) || 587 },
+                            })
+                          }
+                          className="w-full px-3.5 py-2 rounded-full bg-[#F5F5F5] dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#4D4D4D] dark:text-[#A7C4AE] mb-1">
+                          Usuário SMTP {settingsForm.smtp?.user ? `(atual: ${settingsForm.smtp.user})` : ''}
+                        </label>
+                        <input
+                          value={settingsForm.smtp?.user || ''}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              smtp: { ...(settingsForm.smtp as any), user: e.target.value },
+                            })
+                          }
+                          placeholder="seu-email@dominio.com"
+                          className="w-full px-3.5 py-2 rounded-full bg-[#F5F5F5] dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#4D4D4D] dark:text-[#A7C4AE] mb-1">
+                          Senha / App Password{' '}
+                          {settingsForm.smtp?.has_password && (
+                            <span className="text-emerald-600 dark:text-[#99F90C]">(salva)</span>
+                          )}
+                        </label>
+                        <input
+                          type="password"
+                          value={settingsForm.smtp?.pass || ''}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              smtp: { ...(settingsForm.smtp as any), pass: e.target.value },
+                            })
+                          }
+                          placeholder={
+                            settingsForm.smtp?.has_password
+                              ? '•••••••• (deixe vazio para manter)'
+                              : 'Senha SMTP ou App Password'
+                          }
+                          className="w-full px-3.5 py-2 rounded-full bg-[#F5F5F5] dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#4D4D4D] dark:text-[#A7C4AE] mb-1">
+                          E-mail Remetente (From)
+                        </label>
+                        <input
+                          value={settingsForm.smtp?.from_email || ''}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              smtp: { ...(settingsForm.smtp as any), from_email: e.target.value },
+                            })
+                          }
+                          placeholder="noreply@implasverde.com.br"
+                          className="w-full px-3.5 py-2 rounded-full bg-[#F5F5F5] dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#4D4D4D] dark:text-[#A7C4AE] mb-1">
+                          Nome Remetente (From)
+                        </label>
+                        <input
+                          value={settingsForm.smtp?.from_name || ''}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              smtp_from_name: e.target.value,
+                              smtp: { ...(settingsForm.smtp as any), from_name: e.target.value },
+                            })
+                          }
+                          placeholder="Implasverde Clichê Flow"
+                          className="w-full px-3.5 py-2 rounded-full bg-[#F5F5F5] dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                        />
+                      </div>
+                      <label className="flex items-center gap-2 px-3 py-2 rounded-full bg-[#F5F5F5] dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs font-semibold text-[#1A1A1A] dark:text-[#F2F7F3] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(settingsForm.smtp?.secure)}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              smtp: { ...(settingsForm.smtp as any), secure: e.target.checked },
+                            })
+                          }
+                          className="w-4 h-4 accent-[#009C3B]"
+                        />
+                        SSL/TLS Direto (Porta 465)
+                      </label>
+                    </div>
+
+                    {/* 1-Click Test Email */}
+                    <div className="pt-3 border-t border-[#E6E6E6] dark:border-[#1D3B24] space-y-2">
+                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C]">
+                        Testar Entrega SMTP (1 Clique)
+                      </div>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="email"
+                          value={testEmailTo}
+                          onChange={(e) => setTestEmailTo(e.target.value)}
+                          placeholder="E-mail destinatário para teste..."
+                          className="flex-1 px-3.5 py-2 rounded-full bg-[#F5F5F5] dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                        />
+                        <button
+                          type="button"
+                          disabled={testingEmail}
+                          onClick={handleTestEmail}
+                          className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-full bg-slate-900 dark:bg-[#142E19] border border-transparent dark:border-[#99F90C]/40 text-[#99F90C] hover:bg-slate-800 text-xs font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          {testingEmail ? 'Enviando Teste...' : 'Enviar E-mail de Teste'}
+                        </button>
+                      </div>
+                      {testEmailStatus && (
+                        <div
+                          className={`p-2.5 rounded-xl text-xs font-semibold ${
+                            testEmailStatus.ok
+                              ? 'bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                              : 'bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                          }`}
+                        >
+                          {testEmailStatus.text}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex justify-end">
@@ -832,7 +1125,92 @@ export function DevControlPanelModal({
             </div>
           )}
 
-          {/* TAB 3: BANCO, SESSÕES & BACKUP */}
+          {/* TAB 3: CATÁLOGO DE CLICHERIAS */}
+          {activeTab === 'clicherias' && (
+            <div className="space-y-5">
+              <form
+                onSubmit={handleCreateClicheria}
+                className="bg-[#F5F5F5] dark:bg-[#08140B] rounded-2xl p-4 border border-[#E6E6E6] dark:border-[#1D3B24] space-y-3"
+              >
+                <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C]">
+                  <Factory className="w-4 h-4 text-[#009C3B] dark:text-[#99F90C]" /> Cadastrar Clicheria Parceira
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                  <input
+                    required
+                    placeholder="Nome da Clicheria *"
+                    value={newClicheria.name}
+                    onChange={(e) => setNewClicheria({ ...newClicheria, name: e.target.value })}
+                    className="px-3.5 py-2 rounded-full bg-white dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                  />
+                  <input
+                    required
+                    type="email"
+                    placeholder="E-mail para cotações *"
+                    value={newClicheria.email}
+                    onChange={(e) => setNewClicheria({ ...newClicheria, email: e.target.value })}
+                    className="px-3.5 py-2 rounded-full bg-white dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                  />
+                  <input
+                    placeholder="Telefone / WhatsApp"
+                    value={newClicheria.phone}
+                    onChange={(e) => setNewClicheria({ ...newClicheria, phone: e.target.value })}
+                    className="px-3.5 py-2 rounded-full bg-white dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingClicheria}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {savingClicheria ? 'Salvando...' : '+ Adicionar Clicheria'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="bg-white dark:bg-[#08140B] rounded-2xl border border-[#E6E6E6] dark:border-[#1D3B24] overflow-hidden">
+                {loadingClicherias ? (
+                  <div className="p-8 text-center text-xs text-[#4D4D4D] dark:text-[#A7C4AE]">
+                    Carregando catálogo...
+                  </div>
+                ) : clicherias.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[#4D4D4D] dark:text-[#A7C4AE]">
+                    Nenhuma clicheria cadastrada ainda. Adicione acima ou salve diretamente ao solicitar um orçamento.
+                  </div>
+                ) : (
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#F5F5F5] dark:bg-[#0F2414] border-b border-[#E6E6E6] dark:border-[#1D3B24] text-[11px] font-bold uppercase text-[#4D4D4D] dark:text-[#9DB8A3]">
+                        <th className="py-3 px-4">Nome</th>
+                        <th className="py-3 px-4">E-mail</th>
+                        <th className="py-3 px-4">Telefone</th>
+                        <th className="py-3 px-4 text-right">Ação</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E6E6E6] dark:divide-[#1D3B24]">
+                      {clicherias.map((c) => (
+                        <tr key={c.id} className="hover:bg-[#F5F5F5]/60 dark:hover:bg-[#142E19]/60">
+                          <td className="py-3 px-4 font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">{c.name}</td>
+                          <td className="py-3 px-4 text-[#4D4D4D] dark:text-[#A7C4AE]">{c.email}</td>
+                          <td className="py-3 px-4 text-[#4D4D4D] dark:text-[#A7C4AE]">{c.phone || '—'}</td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteClicheria(c)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/60 font-bold cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" /> Remover
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: BANCO, SESSÕES & BACKUP */}
           {activeTab === 'database' && (
             <div className="space-y-5">
               <div className="flex items-center justify-between">
