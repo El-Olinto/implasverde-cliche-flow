@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
-const { readDb, writeDb, generateToken, generateNextCode, generateNextClicheCode } = require('./store');
+const { readDb, writeDb, generateToken, generateNextCode, generateNextClicheCode, UPLOADS_DIR } = require('./store');
 const {
   STATUSES,
   STATUS_META,
@@ -29,7 +29,23 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(cors());
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '25mb' }));
+
+if (!fs.existsSync(UPLOADS_DIR)) {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
+
+app.get('/api/uploads/:filename', (req, res) => {
+  const safeName = path.basename(String(req.params.filename || ''));
+  if (!safeName || safeName !== req.params.filename) {
+    return res.status(400).json({ error: 'Nome de arquivo inválido.' });
+  }
+  const filePath = path.join(UPLOADS_DIR, safeName);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: 'Arquivo de arte não encontrado.' });
+  }
+  res.sendFile(filePath);
+});
 
 function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
@@ -426,6 +442,10 @@ app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.GESTOR),
     status: STATUSES.PEDIDO_RECEBIDO,
     art_version: 1,
     art_url: '',
+    art_preview_url: '',
+    art_metadata: null,
+    art_history: [],
+    art_annotations: [],
     art_notes: '',
     clicheria_name: '',
     clicheria_email: '',
@@ -526,6 +546,232 @@ app.patch('/api/orders/:id/transition', requireAuth, (req, res) => {
     drafts: canSeeDrafts ? generateDrafts(result.updatedOrder, baseUrl) : [],
   });
 });
+
+// ==================== UPLOAD DE ARTE & ANOTAÇÕES (v3.1) ====================
+
+const ALLOWED_ART_MIMES = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp',
+  'image/svg+xml': 'svg',
+};
+
+app.post(
+  '/api/orders/:id/artwork',
+  requireAuth,
+  requireRole(ROLES.DESIGN, ROLES.GESTOR),
+  (req, res) => {
+    const db = readDb();
+    const idx = db.orders.findIndex((o) => o.id === req.params.id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Pedido não encontrado.' });
+    }
+
+    const order = db.orders[idx];
+    if (!canUserViewOrder(req.user, order)) {
+      return res.status(403).json({ error: 'Acesso negado a este pedido.' });
+    }
+
+    const { filename, mimeType, dataBase64, notes } = req.body || {};
+    const normalizedMime = String(mimeType || '').trim().toLowerCase();
+    const ext = ALLOWED_ART_MIMES[normalizedMime];
+    if (!ext) {
+      return res.status(400).json({
+        error: 'Formato não suportado. Envie PNG, JPG, WebP ou SVG.',
+      });
+    }
+
+    const rawBase64 = String(dataBase64 || '').trim();
+    if (!rawBase64) {
+      return res.status(400).json({ error: 'Arquivo de arte vazio ou inválido.' });
+    }
+    const cleanBase64 = rawBase64.replace(/^data:[^;]+;base64,/, '');
+    const buffer = Buffer.from(cleanBase64, 'base64');
+    if (!buffer.length) {
+      return res.status(400).json({ error: 'Não foi possível decodificar o arquivo enviado.' });
+    }
+    if (buffer.length > 20 * 1024 * 1024) {
+      return res.status(400).json({ error: 'Arquivo excede o limite máximo de 20 MB.' });
+    }
+
+    if (!fs.existsSync(UPLOADS_DIR)) {
+      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    }
+
+    const nextVersion = (order.art_version || 0) + 1;
+    const safeOrderCode = String(order.code || order.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const savedFilename = `${safeOrderCode}-v${nextVersion}-${Date.now()}.${ext}`;
+    const filePath = path.join(UPLOADS_DIR, savedFilename);
+    fs.writeFileSync(filePath, buffer);
+
+    const now = new Date().toISOString();
+    const originalFilename = path.basename(String(filename || `arte-v${nextVersion}.${ext}`));
+    const trimmedNotes = String(notes || '').trim();
+    const publicUrl = `/api/uploads/${savedFilename}`;
+
+    const artMetadata = {
+      filename: originalFilename,
+      savedFilename,
+      mimeType: normalizedMime,
+      sizeBytes: buffer.length,
+      uploadedAt: now,
+      uploadedBy: req.user.name,
+    };
+
+    const historyEntry = {
+      version: nextVersion,
+      url: publicUrl,
+      filename: originalFilename,
+      mimeType: normalizedMime,
+      sizeBytes: buffer.length,
+      notes: trimmedNotes,
+      uploaded_by: req.user.name,
+      uploaded_at: now,
+    };
+
+    order.art_version = nextVersion;
+    order.art_preview_url = publicUrl;
+    order.art_url = publicUrl;
+    order.art_metadata = artMetadata;
+    if (trimmedNotes) {
+      order.art_notes = trimmedNotes;
+    }
+    if (!Array.isArray(order.art_history)) {
+      order.art_history = [];
+    }
+    order.art_history.push(historyEntry);
+    order.updated_at = now;
+
+    const uploadEvent = {
+      id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      order_id: order.id,
+      actor_role: req.user.role,
+      actor_name: req.user.name,
+      from_status: order.status,
+      to_status: order.status,
+      comment: `Nova arte v${nextVersion} enviada (${originalFilename})${trimmedNotes ? `: ${trimmedNotes}` : '.'}`,
+      created_at: now,
+    };
+
+    db.orders[idx] = order;
+    db.events.push(uploadEvent);
+    writeDb(db);
+
+    res.status(201).json({
+      order,
+      event: uploadEvent,
+      art_metadata: artMetadata,
+      art_history: order.art_history,
+    });
+  }
+);
+
+app.post('/api/orders/:id/annotations', requireAuth, (req, res) => {
+  const db = readDb();
+  const idx = db.orders.findIndex((o) => o.id === req.params.id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Pedido não encontrado.' });
+  }
+
+  const order = db.orders[idx];
+  if (!canUserViewOrder(req.user, order)) {
+    return res.status(403).json({ error: 'Acesso negado a este pedido.' });
+  }
+
+  const { xPercent, yPercent, comment, severity } = req.body || {};
+  const x = Number(xPercent);
+  const y = Number(yPercent);
+  if (!Number.isFinite(x) || x < 0 || x > 100 || !Number.isFinite(y) || y < 0 || y > 100) {
+    return res.status(400).json({ error: 'Coordenadas do marcador inválidas (0 a 100%).' });
+  }
+
+  const trimmedComment = String(comment || '').trim();
+  if (!trimmedComment) {
+    return res.status(400).json({ error: 'Informe um comentário para o ponto marcado.' });
+  }
+
+  const allowedSeverities = ['erro', 'ajuste', 'ok'];
+  const normalizedSeverity = allowedSeverities.includes(severity) ? severity : 'erro';
+
+  if (!Array.isArray(order.art_annotations)) {
+    order.art_annotations = [];
+  }
+
+  const now = new Date().toISOString();
+  const annotation = {
+    id: `ann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    number: order.art_annotations.length + 1,
+    xPercent: Math.round(x * 100) / 100,
+    yPercent: Math.round(y * 100) / 100,
+    comment: trimmedComment,
+    severity: normalizedSeverity,
+    art_version: order.art_version || 1,
+    author_id: req.user.id,
+    author_name: req.user.name,
+    author_role: req.user.role,
+    resolved: false,
+    resolved_by: null,
+    resolved_at: null,
+    created_at: now,
+  };
+
+  order.art_annotations.push(annotation);
+  order.updated_at = now;
+  db.orders[idx] = order;
+  writeDb(db);
+
+  res.status(201).json({
+    annotation,
+    annotations: order.art_annotations,
+  });
+});
+
+app.patch(
+  '/api/orders/:id/annotations/:annId',
+  requireAuth,
+  requireRole(ROLES.DESIGN, ROLES.GESTOR),
+  (req, res) => {
+    const db = readDb();
+    const idx = db.orders.findIndex((o) => o.id === req.params.id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Pedido não encontrado.' });
+    }
+
+    const order = db.orders[idx];
+    if (!canUserViewOrder(req.user, order)) {
+      return res.status(403).json({ error: 'Acesso negado a este pedido.' });
+    }
+
+    if (!Array.isArray(order.art_annotations)) {
+      order.art_annotations = [];
+    }
+
+    const annIdx = order.art_annotations.findIndex((a) => a.id === req.params.annId);
+    if (annIdx === -1) {
+      return res.status(404).json({ error: 'Anotação não encontrada.' });
+    }
+
+    const now = new Date().toISOString();
+    const nextResolved =
+      req.body && req.body.resolved !== undefined ? Boolean(req.body.resolved) : true;
+
+    order.art_annotations[annIdx] = {
+      ...order.art_annotations[annIdx],
+      resolved: nextResolved,
+      resolved_by: nextResolved ? req.user.name : null,
+      resolved_at: nextResolved ? now : null,
+    };
+    order.updated_at = now;
+    db.orders[idx] = order;
+    writeDb(db);
+
+    res.json({
+      annotation: order.art_annotations[annIdx],
+      annotations: order.art_annotations,
+    });
+  }
+);
 
 // Portal Público do Cliente
 app.get('/api/public/client/:token', (req, res) => {

@@ -6,6 +6,7 @@ const { ROLES, hashPassword } = require('./auth');
 
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
+const UPLOADS_DIR = path.join(__dirname, 'uploads');
 
 function createSeedUsers() {
   const now = new Date().toISOString();
@@ -432,6 +433,22 @@ function readDb() {
         ord.created_by_user_id = 'usr_comercial_1';
         migrated = true;
       }
+      if (ord.art_preview_url === undefined) {
+        ord.art_preview_url = ord.art_url || '';
+        migrated = true;
+      }
+      if (ord.art_metadata === undefined) {
+        ord.art_metadata = null;
+        migrated = true;
+      }
+      if (!Array.isArray(ord.art_history)) {
+        ord.art_history = [];
+        migrated = true;
+      }
+      if (!Array.isArray(ord.art_annotations)) {
+        ord.art_annotations = [];
+        migrated = true;
+      }
     }
   }
   if (migrated) {
@@ -485,4 +502,5 @@ module.exports = {
   generateNextCode,
   generateNextClicheCode,
   DB_PATH,
+  UPLOADS_DIR,
 };

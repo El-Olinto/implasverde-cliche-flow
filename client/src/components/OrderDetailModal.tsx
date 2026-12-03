@@ -12,12 +12,15 @@ import {
   Send,
   MessageSquare,
   MailCheck,
+  Upload,
+  FileImage,
 } from 'lucide-react';
 import { api, formatBRL, formatDateTime } from '../api';
 import { useAuth } from '../context/AuthContext';
 import type { ChatMessage, OrderDetailResponse, OrderStatus } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { BagArtPreview } from './BagArtPreview';
+import { ArtworkInspectorModal } from './ArtworkInspectorModal';
 
 interface OrderDetailModalProps {
   orderId: string;
@@ -46,6 +49,19 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
   const [deliveryTracking, setDeliveryTracking] = useState('');
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+
+  // Artwork Inspector & Upload state
+  const [showInspector, setShowInspector] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [stagedFile, setStagedFile] = useState<{
+    filename: string;
+    mimeType: string;
+    dataBase64: string;
+    sizeBytes: number;
+    previewUrl: string;
+  } | null>(null);
+  const [uploadNotes, setUploadNotes] = useState('');
+  const [uploadingArt, setUploadingArt] = useState(false);
 
   // Order Chat tab state
   const [activeTab, setActiveTab] = useState<'details' | 'chat'>('details');
@@ -145,6 +161,55 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
     }
   }
 
+  function handleFileSelected(file: File | undefined | null) {
+    if (!file) return;
+    const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml'];
+    if (!allowed.includes(file.type.toLowerCase())) {
+      setError('Formato não suportado. Envie PNG, JPG, WebP ou SVG.');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setError('O arquivo excede o limite de 20 MB.');
+      return;
+    }
+    setError('');
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      setStagedFile({
+        filename: file.name,
+        mimeType: file.type || 'image/png',
+        dataBase64: dataUrl,
+        sizeBytes: file.size,
+        previewUrl: dataUrl,
+      });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleUploadArtwork() {
+    if (!stagedFile) return;
+    setUploadingArt(true);
+    setError('');
+    try {
+      const res = await api.uploadArtwork(orderId, {
+        filename: stagedFile.filename,
+        mimeType: stagedFile.mimeType,
+        dataBase64: stagedFile.dataBase64,
+        notes: uploadNotes,
+      });
+      setStagedFile(null);
+      setUploadNotes('');
+      setArtUrl(res.order.art_preview_url || res.order.art_url);
+      await load();
+      onUpdated();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao enviar arquivo de arte.');
+    } finally {
+      setUploadingArt(false);
+    }
+  }
+
   if (loading && !detail) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E3801]/50 p-4">
@@ -161,6 +226,8 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
   const supplierPortalUrl = `${origin}/fornecedor/${order.supplier_token}`;
   const clicheLabel = `${order.client_name} ${order.dimensions}${order.cliche_code ? ` - ${order.cliche_code}` : ''}`;
   const isInternal = user ? ['COMERCIAL', 'DESIGN', 'GESTOR'].includes(user.role) : false;
+  const canUploadArt = user ? ['DESIGN', 'GESTOR'].includes(user.role) : false;
+  const openAnnotationsCount = (order.art_annotations || []).filter((a) => !a.resolved).length;
   const canTransition = (toStatus: OrderStatus) => validTransitions.some((t) => t.key === toStatus);
 
   return (
@@ -302,12 +369,108 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
             {/* Left column: Specs + Art Preview */}
             <div className="lg:col-span-5 space-y-5">
               <BagArtPreview
-                artUrl={order.art_url}
+                artUrl={order.art_preview_url || order.art_url}
                 artVersion={order.art_version}
                 clientName={order.client_name}
                 dimensions={order.dimensions}
                 printColors={order.print_colors}
+                openAnnotationsCount={openAnnotationsCount}
+                onInspect={() => setShowInspector(true)}
               />
+
+              {canUploadArt && (
+                <div className="bg-white rounded-2xl border border-[#E6E6E6] p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0E3801] flex items-center gap-1.5">
+                      <Upload className="w-3.5 h-3.5 text-[#009C3B]" /> Anexar Arte (PNG, JPG, SVG)
+                    </h3>
+                    {order.art_metadata && (
+                      <span className="text-[10px] text-slate-400 font-mono truncate max-w-[160px]">
+                        Atual: {order.art_metadata.filename}
+                      </span>
+                    )}
+                  </div>
+
+                  {!stagedFile ? (
+                    <label
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragActive(true);
+                      }}
+                      onDragLeave={() => setDragActive(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setDragActive(false);
+                        handleFileSelected(e.dataTransfer.files?.[0]);
+                      }}
+                      className={`flex flex-col items-center justify-center p-4 rounded-xl border-2 border-dashed transition-colors cursor-pointer text-center ${
+                        dragActive
+                          ? 'border-[#009C3B] bg-emerald-50/70'
+                          : 'border-slate-300 bg-slate-50/60 hover:border-[#009C3B]/60'
+                      }`}
+                    >
+                      <FileImage className="w-6 h-6 text-[#009C3B] mb-1.5" />
+                      <span className="text-xs font-bold text-slate-700">
+                        Arraste a arte aqui ou clique para selecionar
+                      </span>
+                      <span className="text-[11px] text-slate-400 mt-0.5">
+                        PNG, JPG, WebP ou SVG (até 20 MB)
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg"
+                        className="hidden"
+                        onChange={(e) => handleFileSelected(e.target.files?.[0])}
+                      />
+                    </label>
+                  ) : (
+                    <div className="space-y-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={stagedFile.previewUrl}
+                          alt="Pré-visualização"
+                          className="w-16 h-16 rounded-lg object-contain bg-white border border-slate-200 p-1"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-slate-800 truncate">
+                            {stagedFile.filename}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {(stagedFile.sizeBytes / 1024).toFixed(1)} KB • Nova versão v
+                            {(order.art_version || 0) + 1}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setStagedFile(null)}
+                          className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer"
+                        >
+                          Remover
+                        </button>
+                      </div>
+
+                      <input
+                        value={uploadNotes}
+                        onChange={(e) => setUploadNotes(e.target.value)}
+                        placeholder="Observação da nova versão (opcional)..."
+                        className="w-full px-3.5 py-2 rounded-full bg-white border border-[#E6E6E6] text-xs"
+                      />
+
+                      <button
+                        type="button"
+                        disabled={uploadingArt}
+                        onClick={handleUploadArtwork}
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        {uploadingArt
+                          ? 'Enviando Arte...'
+                          : `Enviar Arte v${(order.art_version || 0) + 1}`}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2.5 text-sm">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -896,6 +1059,19 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
           )}
         </div>
       </div>
+
+      {showInspector && (
+        <ArtworkInspectorModal
+          order={order}
+          onClose={() => setShowInspector(false)}
+          onAnnotationsUpdated={(annotations) => {
+            setDetail((prev) =>
+              prev ? { ...prev, order: { ...prev.order, art_annotations: annotations } } : prev
+            );
+            onUpdated();
+          }}
+        />
+      )}
     </div>
   );
 }

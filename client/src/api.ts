@@ -1,10 +1,15 @@
 import type {
+  AnnotationSeverity,
+  ArtAnnotation,
+  ArtHistoryItem,
+  ArtMetadata,
   AuthResponse,
   ChatMessage,
   ChatThreadsResponse,
   EmailLog,
   Order,
   OrderDetailResponse,
+  OrderEvent,
   OrdersListResponse,
   Role,
   User,
@@ -115,6 +120,41 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+
+  uploadArtwork: (
+    id: string,
+    payload: { filename: string; mimeType: string; dataBase64: string; notes?: string }
+  ) =>
+    request<{
+      order: Order;
+      event: OrderEvent;
+      art_metadata: ArtMetadata;
+      art_history: ArtHistoryItem[];
+    }>(`/api/orders/${id}/artwork`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  addAnnotation: (
+    id: string,
+    payload: { xPercent: number; yPercent: number; comment: string; severity: AnnotationSeverity }
+  ) =>
+    request<{ annotation: ArtAnnotation; annotations: ArtAnnotation[] }>(
+      `/api/orders/${id}/annotations`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  resolveAnnotation: (id: string, annId: string, resolved = true) =>
+    request<{ annotation: ArtAnnotation; annotations: ArtAnnotation[] }>(
+      `/api/orders/${id}/annotations/${annId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ resolved }),
+      }
+    ),
 
   getClientPortal: (token: string) =>
     request<{ order: Order; events: any[]; statusMeta: any }>(`/api/public/client/${token}`),

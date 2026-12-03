@@ -43,6 +43,45 @@ export interface StatusMetaItem {
   description: string;
 }
 
+export interface ArtMetadata {
+  filename: string;
+  savedFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+  uploadedBy: string;
+}
+
+export interface ArtHistoryItem {
+  version: number;
+  url: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  notes?: string;
+  uploaded_by: string;
+  uploaded_at: string;
+}
+
+export type AnnotationSeverity = 'erro' | 'ajuste' | 'ok';
+
+export interface ArtAnnotation {
+  id: string;
+  number: number;
+  xPercent: number;
+  yPercent: number;
+  comment: string;
+  severity: AnnotationSeverity;
+  art_version: number;
+  author_id: string;
+  author_name: string;
+  author_role: Role;
+  resolved: boolean;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
 export interface Order {
   id: string;
   code: string;
@@ -62,6 +101,10 @@ export interface Order {
   status: OrderStatus;
   art_version: number;
   art_url: string;
+  art_preview_url?: string;
+  art_metadata?: ArtMetadata | null;
+  art_history?: ArtHistoryItem[];
+  art_annotations?: ArtAnnotation[];
   art_notes: string;
   clicheria_name: string;
   clicheria_email: string;
