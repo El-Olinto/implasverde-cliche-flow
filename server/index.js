@@ -3,7 +3,7 @@ const compression = require('compression');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
-const { readDb, writeDb, generateToken, generateNextCode, generateNextClicheCode, UPLOADS_DIR } = require('./store');
+const { readDb, writeDb, generateToken, generateNextCode, generateNextClicheCode, generateNextClientCode, UPLOADS_DIR } = require('./store');
 const {
   STATUSES,
   STATUS_META,
@@ -866,6 +866,65 @@ app.delete(
   }
 );
 
+// ==================== CLIENTES (/api/clients — Cadastro Comercial) ====================
+
+app.get('/api/clients', requireAuth, (req, res) => {
+  const db = readDb();
+  const list = [...(db.clients || [])].sort((a, b) =>
+    String(a.client_code || '').localeCompare(String(b.client_code || ''), 'pt-BR')
+  );
+  res.json({ clients: list });
+});
+
+app.post(
+  '/api/clients',
+  requireAuth,
+  requireRole(ROLES.COMERCIAL, ROLES.DESIGN, ROLES.GESTOR, ROLES.DEV),
+  (req, res) => {
+    const { client_code, name, store_name, email, phone } = req.body || {};
+    const cleanName = String(name || '').trim();
+    const cleanStore = String(store_name || '').trim();
+    if (!cleanName || !cleanStore) {
+      return res.status(400).json({ error: 'Informe o nome do cliente e a loja/estabelecimento.' });
+    }
+    const db = readDb();
+    db.clients = db.clients || [];
+    const resolvedCode = String(client_code || '').trim().toUpperCase() || generateNextClientCode(db.clients);
+    if (db.clients.some((c) => String(c.client_code || '').toUpperCase() === resolvedCode)) {
+      return res.status(409).json({ error: `Já existe um cliente cadastrado com o ID ${resolvedCode}.` });
+    }
+    const newClient = {
+      id: generateToken('cli_reg'),
+      client_code: resolvedCode,
+      name: cleanName,
+      store_name: cleanStore,
+      email: String(email || '').trim().toLowerCase(),
+      phone: String(phone || '').trim(),
+      created_by: req.user.id,
+      created_at: new Date().toISOString(),
+    };
+    db.clients.push(newClient);
+    writeDb(db);
+    res.status(201).json({ client: newClient });
+  }
+);
+
+app.delete(
+  '/api/clients/:id',
+  requireAuth,
+  requireRole(ROLES.COMERCIAL, ROLES.DESIGN, ROLES.GESTOR, ROLES.DEV),
+  (req, res) => {
+    const db = readDb();
+    const before = (db.clients || []).length;
+    db.clients = (db.clients || []).filter((c) => c.id !== req.params.id);
+    if (db.clients.length === before) {
+      return res.status(404).json({ error: 'Cliente não encontrado.' });
+    }
+    writeDb(db);
+    res.json({ ok: true, deletedId: req.params.id });
+  }
+);
+
 // ==================== PEDIDOS (/api/orders — Protegido por RBAC) ====================
 
 app.get('/api/orders', requireAuth, (req, res) => {
@@ -892,8 +951,10 @@ app.get('/api/orders', requireAuth, (req, res) => {
     filtered = filtered.filter(
       (o) =>
         o.code.toLowerCase().includes(q) ||
+        (o.client_code || '').toLowerCase().includes(q) ||
         (o.cliche_code || '').toLowerCase().includes(q) ||
         o.client_name.toLowerCase().includes(q) ||
+        (o.client_store || '').toLowerCase().includes(q) ||
         (o.client_company || '').toLowerCase().includes(q) ||
         (o.clicheria_name || '').toLowerCase().includes(q) ||
         o.bag_type.toLowerCase().includes(q)
@@ -930,10 +991,15 @@ app.get('/api/orders', requireAuth, (req, res) => {
 
 app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.CLIENTE, ROLES.GESTOR, ROLES.DEV), (req, res) => {
   const body = req.body || {};
+  const db = readDb();
   const isClientRequester = req.user.role === ROLES.CLIENTE;
+  const linkedClient = body.client_record_id
+    ? (db.clients || []).find((c) => c.id === body.client_record_id)
+    : null;
+
   const resolvedClientName = isClientRequester
-    ? String(body.client_name || req.user.company_name || req.user.name).trim()
-    : String(body.client_name || '').trim();
+    ? String(body.client_name || req.user.name || req.user.company_name).trim()
+    : String(body.client_name || linkedClient?.name || '').trim();
 
   if (!resolvedClientName) {
     return res.status(400).json({ error: 'Campo obrigatório ausente: client_name' });
@@ -945,14 +1011,27 @@ app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.CLIENTE,
     }
   }
 
-  const db = readDb();
   const now = new Date().toISOString();
   const id = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const code = '';
   const cliche_code = String(body.cliche_code || '').trim();
+  const resolvedClientCode = String(
+    body.client_code || linkedClient?.client_code || ''
+  )
+    .trim()
+    .toUpperCase();
+  const resolvedClientStore = String(
+    body.client_store ||
+      body.client_company ||
+      linkedClient?.store_name ||
+      (isClientRequester ? req.user.company_name : '') ||
+      ''
+  ).trim();
+  const finalClientName = linkedClient?.name || resolvedClientName;
+
   const rawClientEmail = isClientRequester
     ? String(req.user.email || body.client_email || '').trim()
-    : String(body.client_email || '').trim();
+    : String(body.client_email || linkedClient?.email || '').trim();
   const clientEmail = rawClientEmail.toLowerCase();
 
   let matchedClientUserId = isClientRequester ? req.user.id : (body.client_user_id || null);
@@ -969,9 +1048,12 @@ app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.CLIENTE,
     id,
     code,
     cliche_code,
-    client_name: resolvedClientName,
+    client_record_id: linkedClient?.id || null,
+    client_code: resolvedClientCode,
+    client_name: finalClientName,
+    client_store: resolvedClientStore,
     client_email: rawClientEmail,
-    client_phone: String(body.client_phone || '').trim(),
+    client_phone: String(body.client_phone || linkedClient?.phone || '').trim(),
     client_user_id: matchedClientUserId,
     created_by_user_id: req.user.id,
     commercial_owner: isClientRequester
@@ -1527,8 +1609,10 @@ app.get('/api/public/client/:token', (req, res) => {
     order: {
       id: order.id,
       code: order.code,
+      client_code: order.client_code || '',
       cliche_code: order.cliche_code,
       client_name: order.client_name,
+      client_store: order.client_store || order.client_company || '',
       bag_type: order.bag_type,
       dimensions: order.dimensions,
       material: order.material,
@@ -1616,8 +1700,10 @@ app.get('/api/public/supplier/:token', (req, res) => {
     order: {
       id: order.id,
       code: order.code,
+      client_code: order.client_code || '',
       cliche_code: order.cliche_code,
       client_name: order.client_name,
+      client_store: order.client_store || order.client_company || '',
       clicheria_name: order.clicheria_name,
       bag_type: order.bag_type,
       dimensions: order.dimensions,
@@ -1808,8 +1894,10 @@ app.get('/api/chat/threads', requireAuth, (req, res) => {
         pinned: pinnedSet.has(key),
         order_id: o.id,
         code: o.code,
+        client_code: o.client_code || '',
         cliche_code: o.cliche_code || '',
         client_name: o.client_name,
+        client_store: o.client_store || o.client_company || '',
         status: o.status,
         last_message: threadMsgs[threadMsgs.length - 1] || null,
         unread_count: unread,

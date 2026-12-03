@@ -6,6 +6,7 @@ import type {
   AuthResponse,
   ChatMessage,
   ChatThreadsResponse,
+  ClientRecord,
   ClicheriaCatalogItem,
   DevOverview,
   EmailLog,
@@ -139,6 +140,25 @@ export const api = {
 
   deleteOrder: (id: string) =>
     request<{ ok: boolean; deletedId: string }>(`/api/orders/${id}`, {
+      method: 'DELETE',
+    }),
+
+  listClients: () => request<{ clients: ClientRecord[] }>('/api/clients'),
+
+  createClient: (payload: {
+    client_code?: string;
+    name: string;
+    store_name: string;
+    email?: string;
+    phone?: string;
+  }) =>
+    request<{ client: ClientRecord }>('/api/clients', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteClient: (id: string) =>
+    request<{ ok: boolean; deletedId: string }>(`/api/clients/${id}`, {
       method: 'DELETE',
     }),
 

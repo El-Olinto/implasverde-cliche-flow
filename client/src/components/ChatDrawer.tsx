@@ -296,7 +296,9 @@ export function ChatDrawer({
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-extrabold text-[#0E3801] dark:text-[#99F90C] inline-flex items-center gap-1">
                             {t.pinned && <Pin className="w-3 h-3 text-[#009C3B] dark:text-[#99F90C]" />}
-                            {t.code || 'Sem código'}
+                            {t.client_code
+                              ? `${t.client_code}${t.code ? ` • ${t.code}` : ''}`
+                              : t.code || 'Sem código'}
                           </span>
                           {t.unread_count > 0 && (
                             <span className="px-2 py-0.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-[10px] font-extrabold">
@@ -306,6 +308,7 @@ export function ChatDrawer({
                         </div>
                         <div className="text-xs font-semibold text-[#1A1A1A] dark:text-[#F2F7F3] truncate mt-0.5">
                           {t.client_name}
+                          {t.client_store ? ` — ${t.client_store}` : ''}
                         </div>
                         <div className="text-[11px] text-[#4D4D4D] dark:text-[#9DB8A3] truncate mt-1">
                           {t.last_message

@@ -103,11 +103,24 @@ export interface QuoteAttachment {
   uploaded_at: string;
 }
 
+export interface ClientRecord {
+  id: string;
+  client_code: string;
+  name: string;
+  store_name: string;
+  email: string;
+  phone: string;
+  created_at: string;
+}
+
 export interface Order {
   id: string;
   code: string;
+  client_record_id?: string | null;
+  client_code?: string;
   cliche_code?: string;
   client_name: string;
+  client_store?: string;
   client_company?: string;
   client_email: string;
   client_phone: string;
@@ -203,8 +216,10 @@ export interface OrderChatThread {
   pinned?: boolean;
   order_id: string;
   code: string;
+  client_code?: string;
   cliche_code: string;
   client_name: string;
+  client_store?: string;
   status: OrderStatus;
   last_message: ChatMessage | null;
   unread_count: number;

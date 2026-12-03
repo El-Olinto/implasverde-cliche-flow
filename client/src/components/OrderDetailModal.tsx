@@ -273,6 +273,11 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
         <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 dark:border-[#1D3B24] flex items-center justify-between gap-3 bg-slate-50 dark:bg-[#08140B] shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
+              {order.client_code && (
+                <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-100 dark:bg-[#0F2414] text-emerald-800 dark:text-[#99F90C] font-bold border border-transparent dark:border-[#1D3B24]">
+                  {order.client_code}
+                </span>
+              )}
               <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-[#0F2414] text-slate-800 dark:text-[#F2F7F3] border border-transparent dark:border-[#1D3B24]">
                 {order.code || 'Aguardando código'}
               </span>
@@ -283,7 +288,14 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
               )}
               <StatusBadge status={order.status} />
             </div>
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-[#F2F7F3] mt-1 truncate">{order.client_name}</h2>
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-[#F2F7F3] mt-1 truncate">
+              {order.client_name}
+              {(order.client_store || order.client_company) && (
+                <span className="text-sm font-semibold text-emerald-700 dark:text-[#99F90C] ml-2">
+                  • {order.client_store || order.client_company}
+                </span>
+              )}
+            </h2>
             <p className="text-xs text-slate-500 dark:text-[#9DB8A3]">Etiqueta de Clichê: {clicheLabel}</p>
           </div>
           <button

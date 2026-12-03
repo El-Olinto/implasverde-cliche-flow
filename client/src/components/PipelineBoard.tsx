@@ -67,7 +67,9 @@ function OrderCard({ order, onSelectOrder }: { order: Order; onSelectOrder: (o: 
     >
       <div className="flex items-center justify-between gap-2 mb-2">
         <span className="text-xs font-bold text-slate-500 dark:text-[#9DB8A3]">
-          {order.code || 'Aguardando código'}
+          {order.client_code
+            ? `${order.client_code}${order.code ? ` • ${order.code}` : ''}`
+            : order.code || 'Aguardando código'}
         </span>
         <div className="flex items-center gap-1.5 flex-wrap justify-end">
           {sla.isDelayed && (
@@ -89,6 +91,11 @@ function OrderCard({ order, onSelectOrder }: { order: Order; onSelectOrder: (o: 
       <h4 className="font-bold text-slate-900 dark:text-[#F2F7F3] text-sm group-hover:text-emerald-700 dark:group-hover:text-[#99F90C] transition-colors">
         {order.client_name}
       </h4>
+      {(order.client_store || order.client_company) && (
+        <p className="text-[11px] font-semibold text-emerald-700 dark:text-[#99F90C] line-clamp-1">
+          {order.client_store || order.client_company}
+        </p>
+      )}
       <p className="text-xs text-slate-500 dark:text-[#9DB8A3] mt-0.5 line-clamp-1">
         {order.bag_type} • {order.dimensions}
       </p>
@@ -142,7 +149,9 @@ export function PipelineBoard({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                       <span className="text-xs font-bold text-slate-900 dark:text-[#F2F7F3]">
-                        {order.code || 'Aguardando código'}
+                        {order.client_code
+                          ? `${order.client_code}${order.code ? ` • ${order.code}` : ''}`
+                          : order.code || 'Aguardando código'}
                       </span>
                       {order.cliche_code && (
                         <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-[#08140B] text-emerald-700 dark:text-[#99F90C]">
@@ -159,6 +168,11 @@ export function PipelineBoard({
                   <div>
                     <div className="font-bold text-sm text-slate-900 dark:text-[#F2F7F3]">
                       {order.client_name}
+                      {(order.client_store || order.client_company) && (
+                        <span className="block text-[11px] font-semibold text-emerald-700 dark:text-[#99F90C]">
+                          {order.client_store || order.client_company}
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-slate-500 dark:text-[#9DB8A3]">
                       {order.bag_type} • {order.dimensions}
@@ -226,7 +240,9 @@ export function PipelineBoard({
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-bold text-slate-900 dark:text-[#F2F7F3]">
-                          {order.code || 'Aguardando código'}
+                          {order.client_code
+                            ? `${order.client_code}${order.code ? ` • ${order.code}` : ''}`
+                            : order.code || 'Aguardando código'}
                         </span>
                         {sla.isDelayed && (
                           <span
@@ -245,6 +261,11 @@ export function PipelineBoard({
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-medium text-slate-900 dark:text-[#F2F7F3]">{order.client_name}</div>
+                      {(order.client_store || order.client_company) && (
+                        <div className="text-xs font-semibold text-emerald-700 dark:text-[#99F90C]">
+                          {order.client_store || order.client_company}
+                        </div>
+                      )}
                       <div className="text-xs text-slate-500 dark:text-[#9DB8A3]">{order.commercial_owner}</div>
                     </td>
                     <td className="py-3.5 px-4">

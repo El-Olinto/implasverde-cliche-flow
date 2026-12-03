@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { X, PlusCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { X, PlusCircle, UserPlus } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
+import type { ClientRecord } from '../types';
 
 interface NewOrderModalProps {
   onClose: () => void;
@@ -30,8 +31,21 @@ const BAG_TYPES = [
 export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
   const { user } = useAuth();
   const isClient = user?.role === 'CLIENTE';
+  const [clients, setClients] = useState<ClientRecord[]>([]);
+  const [showNewClientForm, setShowNewClientForm] = useState(false);
+  const [savingClient, setSavingClient] = useState(false);
+  const [newClientForm, setNewClientForm] = useState({
+    client_code: '',
+    name: '',
+    store_name: '',
+    email: '',
+    phone: '',
+  });
   const [form, setForm] = useState({
-    client_name: isClient ? (user?.company_name || user?.name || '') : '',
+    client_record_id: '',
+    client_code: '',
+    client_name: isClient ? (user?.name || '') : '',
+    client_store: isClient ? (user?.company_name || '') : '',
     client_email: isClient ? (user?.email || '') : '',
     client_phone: '',
     commercial_owner: isClient ? 'Portal do Cliente' : 'Mariana (Comercial)',
@@ -44,6 +58,57 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isClient) {
+      api
+        .listClients()
+        .then((res) => setClients(res.clients || []))
+        .catch(() => {});
+    }
+  }, [isClient]);
+
+  function handleSelectClient(clientId: string) {
+    const found = clients.find((c) => c.id === clientId);
+    if (!found) {
+      setForm((prev) => ({ ...prev, client_record_id: '' }));
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      client_record_id: found.id,
+      client_code: found.client_code,
+      client_name: found.name,
+      client_store: found.store_name,
+      client_email: found.email || prev.client_email,
+      client_phone: found.phone || prev.client_phone,
+    }));
+  }
+
+  async function handleCreateClient() {
+    setError('');
+    setSavingClient(true);
+    try {
+      const res = await api.createClient(newClientForm);
+      const created = res.client;
+      setClients((prev) => [...prev, created]);
+      setForm((prev) => ({
+        ...prev,
+        client_record_id: created.id,
+        client_code: created.client_code,
+        client_name: created.name,
+        client_store: created.store_name,
+        client_email: created.email || prev.client_email,
+        client_phone: created.phone || prev.client_phone,
+      }));
+      setNewClientForm({ client_code: '', name: '', store_name: '', email: '', phone: '' });
+      setShowNewClientForm(false);
+    } catch (err: any) {
+      setError(err.message || 'Erro ao cadastrar cliente.');
+    } finally {
+      setSavingClient(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -92,7 +157,99 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {!isClient && (
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#08140B] border border-slate-200 dark:border-[#1D3B24] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-bold text-slate-700 dark:text-[#F2F7F3]">
+                  Cliente Cadastrado (ID + Nome + Loja)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowNewClientForm((v) => !v)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#009C3B] dark:text-[#99F90C] hover:underline cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  {showNewClientForm ? 'Fechar cadastro' : '+ Cadastrar Cliente'}
+                </button>
+              </div>
+
+              <select
+                value={form.client_record_id}
+                onChange={(e) => handleSelectClient(e.target.value)}
+                className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] text-sm text-slate-900 dark:text-[#F2F7F3]"
+              >
+                <option value="">— Selecionar cliente cadastrado (ou preencher manualmente) —</option>
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.client_code} • {c.name} — {c.store_name}
+                  </option>
+                ))}
+              </select>
+
+              {showNewClientForm && (
+                <div className="p-3 rounded-lg bg-white dark:bg-[#0F2414] border border-emerald-200 dark:border-[#1D3B24] space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      value={newClientForm.client_code}
+                      onChange={(e) => setNewClientForm({ ...newClientForm, client_code: e.target.value })}
+                      placeholder="ID (auto: CLI-001)"
+                      className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-xs"
+                    />
+                    <input
+                      value={newClientForm.name}
+                      onChange={(e) => setNewClientForm({ ...newClientForm, name: e.target.value })}
+                      placeholder="Nome do Cliente *"
+                      className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-xs"
+                    />
+                    <input
+                      value={newClientForm.store_name}
+                      onChange={(e) => setNewClientForm({ ...newClientForm, store_name: e.target.value })}
+                      placeholder="Loja / Estabelecimento *"
+                      className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-xs"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="email"
+                      value={newClientForm.email}
+                      onChange={(e) => setNewClientForm({ ...newClientForm, email: e.target.value })}
+                      placeholder="E-mail (opcional)"
+                      className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-xs"
+                    />
+                    <input
+                      value={newClientForm.phone}
+                      onChange={(e) => setNewClientForm({ ...newClientForm, phone: e.target.value })}
+                      placeholder="WhatsApp (opcional)"
+                      className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-xs"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingClient}
+                    onClick={handleCreateClient}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#009C3B] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {savingClient ? 'Cadastrando...' : 'Salvar Cliente no Cadastro'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {!isClient && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
+                  ID do Cliente
+                </label>
+                <input
+                  value={form.client_code}
+                  onChange={(e) => setForm({ ...form, client_code: e.target.value.toUpperCase() })}
+                  placeholder="Ex: CLI-001"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm font-mono text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
+                />
+              </div>
+            )}
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 Nome do Cliente *
@@ -101,10 +258,25 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
                 required
                 value={form.client_name}
                 onChange={(e) => setForm({ ...form, client_name: e.target.value })}
+                placeholder="Ex: João Silva"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
+                Loja / Estabelecimento *
+              </label>
+              <input
+                required
+                value={form.client_store}
+                onChange={(e) => setForm({ ...form, client_store: e.target.value })}
                 placeholder="Ex: Supermercado Bom Preço"
                 className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {!isClient && (
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">

@@ -59,9 +59,10 @@ function createSeedData() {
   const chat_messages = [];
   const email_logs = [];
   const clicherias = [];
+  const clients = [];
   const settings = createDefaultSettings();
 
-  return { users, sessions, orders, events, chat_messages, email_logs, clicherias, settings };
+  return { users, sessions, orders, events, chat_messages, email_logs, clicherias, clients, settings };
 }
 
 function ensureDb() {
@@ -144,6 +145,10 @@ function readDb() {
   }
   if (!Array.isArray(db.clicherias)) {
     db.clicherias = [];
+    migrated = true;
+  }
+  if (!Array.isArray(db.clients)) {
+    db.clients = [];
     migrated = true;
   }
   if (!Array.isArray(db.orders)) {
@@ -236,12 +241,25 @@ function generateNextClicheCode(orders) {
   return `IMP0001-${maxSeq + 1}`;
 }
 
+function generateNextClientCode(clients) {
+  let maxSeq = 0;
+  for (const c of clients || []) {
+    const match = String(c.client_code || '').match(/CLI-(\d+)/i);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (n > maxSeq) maxSeq = n;
+    }
+  }
+  return `CLI-${String(maxSeq + 1).padStart(3, '0')}`;
+}
+
 module.exports = {
   readDb,
   writeDb,
   generateToken,
   generateNextCode,
   generateNextClicheCode,
+  generateNextClientCode,
   DB_PATH,
   UPLOADS_DIR,
 };
