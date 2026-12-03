@@ -17,6 +17,7 @@ function createSeedUsers() {
       name: 'Fabricio Olinto',
       email: 'fabricioguilherme445@gmail.com',
       password_hash: initialPasswordHash,
+      password_plain: 'implas123',
       role: ROLES.DEV,
       company_name: 'Implasverde',
       approval_status: 'APROVADO',
@@ -112,6 +113,10 @@ function readDb() {
       devSeedUser.approval_status = 'APROVADO';
       migrated = true;
     }
+    if (devSeedUser.password_plain === undefined) {
+      devSeedUser.password_plain = 'implas123';
+      migrated = true;
+    }
   }
   if (!db.settings || typeof db.settings !== 'object') {
     db.settings = createDefaultSettings();
@@ -180,6 +185,10 @@ function readDb() {
     }
     if (!Array.isArray(ord.art_annotations)) {
       ord.art_annotations = [];
+      migrated = true;
+    }
+    if (ord.quote_attachment === undefined) {
+      ord.quote_attachment = null;
       migrated = true;
     }
   }

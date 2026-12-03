@@ -34,7 +34,14 @@ const {
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(compression());
+app.use(
+  compression({
+    filter: (req, res) => {
+      if (req.path === '/api/chat/stream') return false;
+      return compression.filter(req, res);
+    },
+  })
+);
 app.use(cors());
 app.use(express.json({ limit: '25mb' }));
 
@@ -54,29 +61,38 @@ app.get('/api/uploads/:filename', (req, res) => {
   res.sendFile(filePath);
 });
 
+function authenticateToken(token) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) return { error: 'Autenticação obrigatória. Faça login para continuar.' };
+  const db = readDb();
+  const session = db.sessions.find((s) => s.token === cleanToken);
+  if (!session) {
+    return { error: 'Sessão inválida ou expirada.' };
+  }
+  if (session.expires_at && new Date(session.expires_at).getTime() < Date.now()) {
+    db.sessions = db.sessions.filter((s) => s.token !== cleanToken);
+    writeDb(db);
+    return { error: 'Sessão expirada. Faça login novamente.' };
+  }
+  const user = db.users.find((u) => u.id === session.user_id);
+  if (!user || !user.active || (user.approval_status && user.approval_status !== 'APROVADO')) {
+    return { error: 'Usuário inativo ou não encontrado.' };
+  }
+  return { user: sanitizeUser(user), token: cleanToken };
+}
+
 function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
   const match = header.match(/^Bearer\s+(.+)$/i);
   if (!match) {
     return res.status(401).json({ error: 'Autenticação obrigatória. Faça login para continuar.' });
   }
-  const token = match[1].trim();
-  const db = readDb();
-  const session = db.sessions.find((s) => s.token === token);
-  if (!session) {
-    return res.status(401).json({ error: 'Sessão inválida ou expirada.' });
+  const auth = authenticateToken(match[1]);
+  if (auth.error) {
+    return res.status(401).json({ error: auth.error });
   }
-  if (session.expires_at && new Date(session.expires_at).getTime() < Date.now()) {
-    db.sessions = db.sessions.filter((s) => s.token !== token);
-    writeDb(db);
-    return res.status(401).json({ error: 'Sessão expirada. Faça login novamente.' });
-  }
-  const user = db.users.find((u) => u.id === session.user_id);
-  if (!user || !user.active || (user.approval_status && user.approval_status !== 'APROVADO')) {
-    return res.status(401).json({ error: 'Usuário inativo ou não encontrado.' });
-  }
-  req.user = sanitizeUser(user);
-  req.sessionToken = token;
+  req.user = auth.user;
+  req.sessionToken = auth.token;
   next();
 }
 
@@ -372,6 +388,7 @@ app.post('/api/auth/register', async (req, res) => {
     name: String(name).trim(),
     email: normalizedEmail,
     password_hash: hashPassword(password),
+    password_plain: String(password),
     role: chosenRole,
     requested_role: chosenRole,
     company_name: String(company_name || name).trim(),
@@ -405,7 +422,8 @@ app.post('/api/auth/register', async (req, res) => {
 
 app.get('/api/users', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, res) => {
   const db = readDb();
-  res.json({ users: db.users.map(sanitizeUser) });
+  const includePassword = req.user.role === ROLES.DEV;
+  res.json({ users: db.users.map((u) => sanitizeUser(u, { includePassword })) });
 });
 
 app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, res) => {
@@ -430,6 +448,7 @@ app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, 
     name: String(name).trim(),
     email: normalizedEmail,
     password_hash: hashPassword(password),
+    password_plain: String(password),
     role,
     company_name: String(company_name || 'Implasverde').trim(),
     approval_status: 'APROVADO',
@@ -439,7 +458,9 @@ app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, 
 
   db.users.push(newUser);
   writeDb(db);
-  res.status(201).json({ user: sanitizeUser(newUser) });
+  res.status(201).json({
+    user: sanitizeUser(newUser, { includePassword: req.user.role === ROLES.DEV }),
+  });
 });
 
 app.patch('/api/users/:id', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, res) => {
@@ -449,7 +470,23 @@ app.patch('/api/users/:id', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (
     return res.status(404).json({ error: 'Usuário não encontrado.' });
   }
 
-  const { name, role, company_name, active } = req.body || {};
+  const { name, email, role, company_name, active } = req.body || {};
+  if (email !== undefined) {
+    if (req.user.role !== ROLES.DEV) {
+      return res.status(403).json({ error: 'Apenas usuários DEV podem alterar o e-mail de usuários.' });
+    }
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({ error: 'Informe um e-mail válido.' });
+    }
+    const duplicate = db.users.find(
+      (u) => u.id !== db.users[idx].id && u.email.toLowerCase() === normalizedEmail
+    );
+    if (duplicate) {
+      return res.status(409).json({ error: 'Já existe outro usuário com este e-mail.' });
+    }
+    db.users[idx].email = normalizedEmail;
+  }
   if (role !== undefined) {
     if (!ALL_ROLES.includes(role)) {
       return res.status(400).json({ error: `Papel inválido: ${role}` });
@@ -473,7 +510,9 @@ app.patch('/api/users/:id', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (
   }
 
   writeDb(db);
-  res.json({ user: sanitizeUser(db.users[idx]) });
+  res.json({
+    user: sanitizeUser(db.users[idx], { includePassword: req.user.role === ROLES.DEV }),
+  });
 });
 
 app.patch('/api/users/:id/approval', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), async (req, res) => {
@@ -557,8 +596,9 @@ app.patch('/api/users/:id/password', requireAuth, requireRole(ROLES.DEV), (req, 
     return res.status(404).json({ error: 'Usuário não encontrado.' });
   }
   db.users[idx].password_hash = hashPassword(password);
+  db.users[idx].password_plain = String(password);
   writeDb(db);
-  res.json({ ok: true, user: sanitizeUser(db.users[idx]) });
+  res.json({ ok: true, user: sanitizeUser(db.users[idx], { includePassword: true }) });
 });
 
 app.delete('/api/users/:id', requireAuth, requireRole(ROLES.DEV), (req, res) => {
@@ -888,9 +928,17 @@ app.get('/api/orders', requireAuth, (req, res) => {
   });
 });
 
-app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.GESTOR, ROLES.DEV), (req, res) => {
+app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.CLIENTE, ROLES.GESTOR, ROLES.DEV), (req, res) => {
   const body = req.body || {};
-  const required = ['client_name', 'bag_type', 'dimensions', 'material', 'print_colors'];
+  const isClientRequester = req.user.role === ROLES.CLIENTE;
+  const resolvedClientName = isClientRequester
+    ? String(body.client_name || req.user.company_name || req.user.name).trim()
+    : String(body.client_name || '').trim();
+
+  if (!resolvedClientName) {
+    return res.status(400).json({ error: 'Campo obrigatório ausente: client_name' });
+  }
+  const required = ['bag_type', 'dimensions', 'material', 'print_colors'];
   for (const field of required) {
     if (!String(body[field] || '').trim()) {
       return res.status(400).json({ error: `Campo obrigatório ausente: ${field}` });
@@ -900,11 +948,14 @@ app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.GESTOR, 
   const db = readDb();
   const now = new Date().toISOString();
   const id = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  const code = generateNextCode(db.orders);
-  const cliche_code = String(body.cliche_code || '').trim() || generateNextClicheCode(db.orders);
-  const clientEmail = String(body.client_email || '').trim().toLowerCase();
+  const code = '';
+  const cliche_code = String(body.cliche_code || '').trim();
+  const rawClientEmail = isClientRequester
+    ? String(req.user.email || body.client_email || '').trim()
+    : String(body.client_email || '').trim();
+  const clientEmail = rawClientEmail.toLowerCase();
 
-  let matchedClientUserId = body.client_user_id || null;
+  let matchedClientUserId = isClientRequester ? req.user.id : (body.client_user_id || null);
   if (!matchedClientUserId && clientEmail) {
     const clientUser = db.users.find(
       (u) => u.role === ROLES.CLIENTE && u.email.toLowerCase() === clientEmail
@@ -918,17 +969,19 @@ app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.GESTOR, 
     id,
     code,
     cliche_code,
-    client_name: String(body.client_name).trim(),
-    client_email: String(body.client_email || '').trim(),
+    client_name: resolvedClientName,
+    client_email: rawClientEmail,
     client_phone: String(body.client_phone || '').trim(),
     client_user_id: matchedClientUserId,
     created_by_user_id: req.user.id,
-    commercial_owner: String(body.commercial_owner || req.user.name).trim(),
+    commercial_owner: isClientRequester
+      ? String(body.commercial_owner || 'Portal do Cliente').trim()
+      : String(body.commercial_owner || req.user.name).trim(),
     bag_type: String(body.bag_type).trim(),
     dimensions: String(body.dimensions).trim(),
     material: String(body.material).trim(),
     print_colors: String(body.print_colors).trim(),
-    quantity: Number(body.quantity) || 5000,
+    quantity: Number(body.quantity) || 100,
     notes: String(body.notes || '').trim(),
     status: STATUSES.PEDIDO_RECEBIDO,
     art_version: 1,
@@ -943,6 +996,7 @@ app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.GESTOR, 
     quote_value_brl: null,
     quote_lead_time_days: null,
     quote_notes: '',
+    quote_attachment: null,
     delivery_tracking: '',
     client_token: generateToken('cli'),
     supplier_token: generateToken('sup'),
@@ -957,7 +1011,9 @@ app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.GESTOR, 
     actor_name: req.user.name,
     from_status: null,
     to_status: STATUSES.PEDIDO_RECEBIDO,
-    comment: 'Pedido cadastrado pelo Comercial.',
+    comment: isClientRequester
+      ? 'Pedido solicitado pelo Cliente via portal.'
+      : 'Pedido cadastrado pelo Comercial.',
     created_at: now,
   };
 
@@ -998,34 +1054,88 @@ app.get('/api/orders/:id', requireAuth, (req, res) => {
   });
 });
 
+const ALLOWED_QUOTE_MIMES = {
+  'application/pdf': 'pdf',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp',
+};
+
+function saveQuoteAttachment(orderId, attachmentInput) {
+  if (!attachmentInput || typeof attachmentInput !== 'object') return null;
+  const { filename, mimeType, dataBase64 } = attachmentInput;
+  const normalizedMime = String(mimeType || '').trim().toLowerCase();
+  const ext = ALLOWED_QUOTE_MIMES[normalizedMime];
+  if (!ext) {
+    return { error: 'Formato de orçamento não suportado. Envie PDF, PNG, JPG ou WebP.' };
+  }
+  const rawBase64 = String(dataBase64 || '').trim();
+  const base64Clean = rawBase64.includes('base64,') ? rawBase64.split('base64,').pop() : rawBase64;
+  if (!base64Clean) {
+    return { error: 'Arquivo de orçamento vazio.' };
+  }
+  const buffer = Buffer.from(base64Clean, 'base64');
+  if (buffer.length > 20 * 1024 * 1024) {
+    return { error: 'O anexo de orçamento excede o limite de 20 MB.' };
+  }
+  const savedFilename = `quote_${orderId}_${Date.now()}.${ext}`;
+  const targetPath = path.join(UPLOADS_DIR, savedFilename);
+  fs.writeFileSync(targetPath, buffer);
+  return {
+    attachment: {
+      filename: path.basename(String(filename || savedFilename)),
+      url: `/api/uploads/${savedFilename}`,
+      mime_type: normalizedMime,
+      size_bytes: buffer.length,
+      uploaded_at: new Date().toISOString(),
+    },
+  };
+}
+
 async function notifyOrderTransition(db, order, toStatus, triggeredBy, baseUrl) {
   const fromName = (db.settings && db.settings.smtp && db.settings.smtp.from_name) || db.settings?.smtp_from_name || 'Implasverde Clichê Flow';
   const clientPortalUrl = `${baseUrl}/aprovacao/${order.client_token}`;
   const supplierPortalUrl = `${baseUrl}/fornecedor/${order.supplier_token}`;
+  const orderCodeLabel = order.code || 'Aguardando código';
   let payload = null;
 
   if (toStatus === STATUSES.AGUARDANDO_APROVACAO_ARTE && order.client_email) {
     payload = {
       to: order.client_email,
       toName: order.client_name,
-      subject: `[${order.code}] Arte v${order.art_version} disponível para aprovação — ${order.client_name}`,
-      text: `Olá ${order.client_name},\n\nA arte v${order.art_version} do seu pedido ${order.code} (${order.bag_type}, ${order.dimensions}) está pronta para conferência e aprovação.\n\nAcesse o Portal do Cliente sem necessidade de login:\n${clientPortalUrl}\n\nImplasverde Embalagens`,
+      subject: `[${orderCodeLabel}] Arte v${order.art_version} disponível para aprovação — ${order.client_name}`,
+      text: `Olá ${order.client_name},\n\nA arte v${order.art_version} do seu pedido ${orderCodeLabel} (${order.bag_type}, ${order.dimensions}) está pronta para conferência e aprovação.\n\nAcesse o Portal do Cliente sem necessidade de login:\n${clientPortalUrl}\n\nImplasverde Embalagens`,
     };
   } else if (toStatus === STATUSES.AGUARDANDO_ORCAMENTO_CLICHERIA && order.clicheria_email) {
     payload = {
       to: order.clicheria_email,
       toName: order.clicheria_name,
-      subject: `[${order.code}] Solicitação de Orçamento de Clichê — ${order.client_name}`,
-      text: `Olá ${order.clicheria_name || 'Parceiro'},\n\nSolicitamos orçamento para confecção de clichê:\nPedido: ${order.code}${order.cliche_code ? ` (${order.cliche_code})` : ''}\nCliente: ${order.client_name}\nEspecificação: ${order.bag_type} • ${order.dimensions} • ${order.print_colors}\n\nEnvie valor e prazo diretamente pelo Portal da Clicheria:\n${supplierPortalUrl}\n\nImplasverde Embalagens`,
+      subject: `[${orderCodeLabel}] Solicitação de Orçamento de Clichê — ${order.client_name}`,
+      text: `Olá ${order.clicheria_name || 'Parceiro'},\n\nSolicitamos orçamento para confecção de clichê:\nPedido: ${orderCodeLabel}${order.cliche_code ? ` (${order.cliche_code})` : ''}\nCliente: ${order.client_name}\nEspecificação: ${order.bag_type} • ${order.dimensions} • ${order.print_colors}\n\nEnvie valor e prazo diretamente pelo Portal da Clicheria:\n${supplierPortalUrl}\n\nImplasverde Embalagens`,
     };
   } else if (toStatus === STATUSES.AGUARDANDO_APROVACAO_ORCAMENTO && order.client_email) {
     const val = order.quote_value_brl != null ? `R$ ${Number(order.quote_value_brl).toFixed(2)}` : 'Sob consulta';
     const days = order.quote_lead_time_days != null ? `${order.quote_lead_time_days} dias úteis` : 'A confirmar';
+    const attachments = [];
+    let attachmentText = '';
+    if (order.quote_attachment && order.quote_attachment.url) {
+      attachmentText = `\nOrçamento anexado: ${baseUrl}${order.quote_attachment.url}`;
+      const localName = path.basename(order.quote_attachment.url);
+      const localPath = path.join(UPLOADS_DIR, localName);
+      if (fs.existsSync(localPath)) {
+        attachments.push({
+          filename: order.quote_attachment.filename || localName,
+          path: localPath,
+        });
+      }
+    }
     payload = {
       to: order.client_email,
       toName: order.client_name,
-      subject: `[${order.code}] Orçamento do Clichê disponível para aprovação`,
-      text: `Olá ${order.client_name},\n\nO orçamento do clichê do pedido ${order.code} está disponível:\nValor: ${val}\nPrazo de confecção: ${days}\n\nAprove diretamente pelo Portal do Cliente:\n${clientPortalUrl}\n\nImplasverde Embalagens`,
+      subject: `[${orderCodeLabel}] Orçamento do Clichê disponível para aprovação`,
+      text: `Olá ${order.client_name},\n\nO orçamento do clichê do pedido ${orderCodeLabel} está disponível:\nValor: ${val}\nPrazo de confecção: ${days}${attachmentText}\n\nAprove diretamente pelo Portal do Cliente:\n${clientPortalUrl}\n\nImplasverde Embalagens`,
+      attachments,
     };
   } else if (
     (toStatus === STATUSES.ORCAMENTO_APROVADO || toStatus === STATUSES.EM_PRODUCAO_CLICHE) &&
@@ -1034,15 +1144,15 @@ async function notifyOrderTransition(db, order, toStatus, triggeredBy, baseUrl) 
     payload = {
       to: order.clicheria_email,
       toName: order.clicheria_name,
-      subject: `[${order.code}] Ordem de Produção de Clichê Autorizada — ${order.client_name}`,
-      text: `Olá ${order.clicheria_name || 'Parceiro'},\n\nO orçamento do pedido ${order.code}${order.cliche_code ? ` (${order.cliche_code})` : ''} foi aprovado e a produção do clichê está autorizada.\n\nAcompanhe e informe a entrega pelo Portal da Clicheria:\n${supplierPortalUrl}\n\nImplasverde Embalagens`,
+      subject: `[${orderCodeLabel}] Ordem de Produção de Clichê Autorizada — ${order.client_name}`,
+      text: `Olá ${order.clicheria_name || 'Parceiro'},\n\nO orçamento do pedido ${orderCodeLabel}${order.cliche_code ? ` (${order.cliche_code})` : ''} foi aprovado e a produção do clichê está autorizada.\n\nAcompanhe e informe a entrega pelo Portal da Clicheria:\n${supplierPortalUrl}\n\nImplasverde Embalagens`,
     };
   } else if (toStatus === STATUSES.CLICHE_ENTREGUE && order.client_email) {
     payload = {
       to: order.client_email,
       toName: order.client_name,
-      subject: `[${order.code}] Clichê entregue e conferido — ${order.client_name}`,
-      text: `Olá ${order.client_name},\n\nO clichê do pedido ${order.code}${order.cliche_code ? ` (${order.cliche_code})` : ''} foi entregue e conferido pela equipe Implasverde.${order.delivery_tracking ? `\nRegistro: ${order.delivery_tracking}` : ''}\n\nImplasverde Embalagens`,
+      subject: `[${orderCodeLabel}] Clichê entregue e conferido — ${order.client_name}`,
+      text: `Olá ${order.client_name},\n\nO clichê do pedido ${orderCodeLabel}${order.cliche_code ? ` (${order.cliche_code})` : ''} foi entregue e conferido pela equipe Implasverde.${order.delivery_tracking ? `\nRegistro: ${order.delivery_tracking}` : ''}\n\nImplasverde Embalagens`,
     };
   }
 
@@ -1051,7 +1161,7 @@ async function notifyOrderTransition(db, order, toStatus, triggeredBy, baseUrl) 
   const logEntry = await sendNotificationEmail({
     ...payload,
     orderId: order.id,
-    orderCode: order.code,
+    orderCode: order.code || orderCodeLabel,
     triggeredBy,
     fromName,
     settingsOverride: db.settings,
@@ -1060,6 +1170,34 @@ async function notifyOrderTransition(db, order, toStatus, triggeredBy, baseUrl) 
   writeDb(db);
   return logEntry;
 }
+
+app.post(
+  '/api/orders/:id/quote-attachment',
+  requireAuth,
+  requireRole(ROLES.CLICHERIA, ROLES.DESIGN, ROLES.GESTOR, ROLES.DEV),
+  (req, res) => {
+    const db = readDb();
+    const idx = db.orders.findIndex((o) => o.id === req.params.id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Pedido não encontrado.' });
+    }
+    const order = db.orders[idx];
+    if (!canUserViewOrder(req.user, order)) {
+      return res.status(403).json({ error: 'Acesso negado a este pedido.' });
+    }
+    const saved = saveQuoteAttachment(order.id, req.body);
+    if (!saved) {
+      return res.status(400).json({ error: 'Arquivo de orçamento inválido.' });
+    }
+    if (saved.error) {
+      return res.status(400).json({ error: saved.error });
+    }
+    order.quote_attachment = saved.attachment;
+    order.updated_at = new Date().toISOString();
+    writeDb(db);
+    res.json({ order, quote_attachment: saved.attachment });
+  }
+);
 
 app.patch('/api/orders/:id/transition', requireAuth, async (req, res) => {
   const db = readDb();
@@ -1078,14 +1216,35 @@ app.patch('/api/orders/:id/transition', requireAuth, async (req, res) => {
     });
   }
 
+  let savedAttachment = undefined;
+  if (toStatus === STATUSES.ORCAMENTO_RECEBIDO && body.quote_attachment && body.quote_attachment.dataBase64) {
+    const saved = saveQuoteAttachment(order.id, body.quote_attachment);
+    if (saved && saved.error) {
+      return res.status(400).json({ error: saved.error });
+    }
+    if (saved && saved.attachment) {
+      savedAttachment = saved.attachment;
+    }
+  }
+
   // Deriva actor_role e actor_name sempre do usuário autenticado
   const result = validateAndApplyTransition(order, {
     ...body,
+    quote_attachment: savedAttachment !== undefined ? savedAttachment : undefined,
     actor_role: req.user.role,
     actor_name: req.user.name,
   });
   if (result.error) {
     return res.status(400).json({ error: result.error });
+  }
+
+  if (toStatus === STATUSES.EM_PRODUCAO_CLICHE) {
+    if (!result.updatedOrder.code) {
+      result.updatedOrder.code = generateNextCode(db.orders);
+    }
+    if (!result.updatedOrder.cliche_code) {
+      result.updatedOrder.cliche_code = generateNextClicheCode(db.orders);
+    }
   }
 
   db.orders[idx] = result.updatedOrder;
@@ -1358,6 +1517,7 @@ app.get('/api/public/client/:token', (req, res) => {
       quote_value_brl: order.quote_value_brl,
       quote_lead_time_days: order.quote_lead_time_days,
       quote_notes: order.quote_notes,
+      quote_attachment: order.quote_attachment || null,
       updated_at: order.updated_at,
     },
     events,
@@ -1447,6 +1607,7 @@ app.get('/api/public/supplier/:token', (req, res) => {
       quote_value_brl: order.quote_value_brl,
       quote_lead_time_days: order.quote_lead_time_days,
       quote_notes: order.quote_notes,
+      quote_attachment: order.quote_attachment || null,
       delivery_tracking: order.delivery_tracking,
       updated_at: order.updated_at,
     },
@@ -1463,8 +1624,16 @@ app.post('/api/public/supplier/:token/respond', async (req, res) => {
   }
 
   const order = db.orders[idx];
-  const { action, actor_name, quote_value_brl, quote_lead_time_days, quote_notes, delivery_tracking, comment } =
-    req.body || {};
+  const {
+    action,
+    actor_name,
+    quote_value_brl,
+    quote_lead_time_days,
+    quote_notes,
+    quote_attachment,
+    delivery_tracking,
+    comment,
+  } = req.body || {};
 
   let to_status = null;
   if (order.status === STATUSES.AGUARDANDO_ORCAMENTO_CLICHERIA && action === 'SUBMIT_QUOTE') {
@@ -1477,6 +1646,17 @@ app.post('/api/public/supplier/:token/respond', async (req, res) => {
     return res.status(400).json({
       error: 'Ação não disponível para o status atual deste pedido.',
     });
+  }
+
+  let savedAttachment = undefined;
+  if (to_status === STATUSES.ORCAMENTO_RECEBIDO && quote_attachment && quote_attachment.dataBase64) {
+    const saved = saveQuoteAttachment(order.id, quote_attachment);
+    if (saved && saved.error) {
+      return res.status(400).json({ error: saved.error });
+    }
+    if (saved && saved.attachment) {
+      savedAttachment = saved.attachment;
+    }
   }
 
   const defaultComment =
@@ -1492,6 +1672,7 @@ app.post('/api/public/supplier/:token/respond', async (req, res) => {
     quote_value_brl,
     quote_lead_time_days,
     quote_notes,
+    quote_attachment: savedAttachment !== undefined ? savedAttachment : undefined,
     delivery_tracking,
   });
 
@@ -1513,6 +1694,67 @@ app.post('/api/public/supplier/:token/respond', async (req, res) => {
 });
 
 // ==================== CHAT INTERNO & NOTIFICAÇÕES POR E-MAIL ====================
+
+const chatSseClients = new Set();
+
+function broadcastChatMessage(message, order, peer) {
+  const payload = `event: chat_message\ndata: ${JSON.stringify({ message })}\n\n`;
+  for (const client of chatSseClients) {
+    try {
+      if (message.type === 'ORDER' && order) {
+        if (canUserViewOrder(client.user, order)) {
+          client.res.write(payload);
+        }
+      } else if (message.type === 'DIRECT') {
+        if (
+          client.user.id === message.sender_id ||
+          client.user.id === message.recipient_id ||
+          (peer && client.user.id === peer.id)
+        ) {
+          client.res.write(payload);
+        }
+      }
+    } catch {
+      chatSseClients.delete(client);
+    }
+  }
+}
+
+app.get('/api/chat/stream', (req, res) => {
+  const queryToken = String(req.query.token || '').trim();
+  const header = req.headers.authorization || '';
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  const auth = authenticateToken(queryToken || (match ? match[1] : ''));
+  if (auth.error) {
+    return res.status(401).json({ error: auth.error });
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof res.flushHeaders === 'function') {
+    res.flushHeaders();
+  }
+
+  const client = { res, user: auth.user };
+  chatSseClients.add(client);
+  res.write(`event: connected\ndata: ${JSON.stringify({ ok: true })}\n\n`);
+
+  const keepAlive = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      clearInterval(keepAlive);
+      chatSseClients.delete(client);
+    }
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(keepAlive);
+    chatSseClients.delete(client);
+  });
+});
 
 function getDirectThreadKey(userIdA, userIdB) {
   return `dm:${[userIdA, userIdB].sort().join(':')}`;
@@ -1730,6 +1972,7 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
   }
 
   writeDb(db);
+  broadcastChatMessage(newMessage, order, peer);
   res.status(201).json({ message: newMessage, emailLogs });
 });
 

@@ -15,6 +15,8 @@ import {
   Upload,
   FileImage,
   Columns2,
+  FileText,
+  Download,
 } from 'lucide-react';
 import { api, formatBRL, formatDateTime } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -50,6 +52,11 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
   const [quoteValue, setQuoteValue] = useState('');
   const [quoteDays, setQuoteDays] = useState('');
   const [quoteNotes, setQuoteNotes] = useState('');
+  const [quoteFile, setQuoteFile] = useState<{
+    filename: string;
+    mimeType: string;
+    dataBase64: string;
+  } | null>(null);
   const [deliveryTracking, setDeliveryTracking] = useState('');
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
@@ -126,10 +133,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
       const data = await api.getOrder(orderId);
       setDetail(data);
       const o = data.order;
-      setArtUrl(
-        o.art_url ||
-          `/api/assets/bag-preview.svg?title=${encodeURIComponent(o.client_name)}&tag=${encodeURIComponent(o.dimensions)}`
-      );
+      setArtUrl(o.art_preview_url || o.art_url || '');
       setArtNotes(o.art_notes || '');
       setClicheriaName(o.clicheria_name || '');
       setClicheriaEmail(o.clicheria_email || '');
@@ -270,7 +274,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-[#0F2414] text-slate-800 dark:text-[#F2F7F3] border border-transparent dark:border-[#1D3B24]">
-                {order.code}
+                {order.code || 'Aguardando código'}
               </span>
               {order.cliche_code && (
                 <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-100 dark:bg-[#0F2414] text-emerald-800 dark:text-[#99F90C] font-semibold border border-transparent dark:border-[#1D3B24]">
@@ -386,7 +390,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 <input
                   value={chatText}
                   onChange={(e) => setChatText(e.target.value)}
-                  placeholder={`Enviar mensagem sobre ${order.code}...`}
+                  placeholder={`Enviar mensagem sobre ${order.code || 'este pedido'}...`}
                   className="flex-1 px-4 py-2.5 rounded-full bg-white dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#9DB8A3]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
                 />
                 <button
@@ -595,9 +599,9 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                     <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.print_colors}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 dark:text-[#9DB8A3] block">Quantidade</span>
+                    <span className="text-slate-400 dark:text-[#9DB8A3] block">Peso</span>
                     <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">
-                      {order.quantity.toLocaleString('pt-BR')} un.
+                      {order.quantity.toLocaleString('pt-BR')} kg
                     </span>
                   </div>
                   <div>
@@ -723,16 +727,19 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
 
                 {order.status === 'EM_CRIACAO_ARTE' && canTransition('AGUARDANDO_APROVACAO_ARTE') && (
                   <div className="space-y-3">
-                    <div>
-                      <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
-                        URL / Preview da Arte (v{order.art_version})
-                      </label>
-                      <input
-                        value={artUrl}
-                        onChange={(e) => setArtUrl(e.target.value)}
-                        className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs font-mono text-[#1A1A1A] dark:text-[#F2F7F3]"
-                      />
-                    </div>
+                    {artUrl.trim() ? (
+                      <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-[#08140B] border border-emerald-200 dark:border-[#1D3B24] text-xs text-emerald-800 dark:text-[#99F90C] flex items-center gap-2">
+                        <FileImage className="w-4 h-4 shrink-0" />
+                        <span className="truncate">
+                          Arte anexada (v{order.art_version}):{' '}
+                          <strong>{order.art_metadata?.filename || artUrl}</strong>
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
+                        Anexe a arte na coluna à esquerda antes de enviar para aprovação do cliente.
+                      </div>
+                    )}
                     <div>
                       <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
                         Observações para o Cliente
@@ -745,7 +752,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                       />
                     </div>
                     <button
-                      disabled={submitting}
+                      disabled={submitting || !artUrl.trim()}
                       onClick={() =>
                         handleTransition('AGUARDANDO_APROVACAO_ARTE', {
                           art_url: artUrl,
@@ -1003,6 +1010,33 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                           />
                         </div>
                       </div>
+                      <div>
+                        <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
+                          Anexar Orçamento (PDF ou Imagem — opcional)
+                        </label>
+                        <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-dashed border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] text-xs font-semibold text-[#1A1A1A] dark:text-[#F2F7F3] cursor-pointer">
+                          <Upload className="w-3.5 h-3.5 text-[#009C3B] dark:text-[#99F90C]" />
+                          <span>{quoteFile ? quoteFile.filename : 'Selecionar arquivo de orçamento'}</span>
+                          <input
+                            type="file"
+                            accept="application/pdf,image/png,image/jpeg,image/webp"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                setQuoteFile({
+                                  filename: file.name,
+                                  mimeType: file.type || 'application/pdf',
+                                  dataBase64: String(reader.result || ''),
+                                });
+                              };
+                              reader.readAsDataURL(file);
+                            }}
+                          />
+                        </label>
+                      </div>
                       <button
                         disabled={submitting}
                         onClick={() =>
@@ -1010,6 +1044,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                             quote_value_brl: Number(quoteValue),
                             quote_lead_time_days: Number(quoteDays),
                             quote_notes: quoteNotes,
+                            quote_attachment: quoteFile || undefined,
                           })
                         }
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
@@ -1031,6 +1066,18 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                             {formatBRL(order.quote_value_brl)} • {order.quote_lead_time_days} dias úteis
                           </span>
                         </div>
+                        {order.quote_attachment && order.quote_attachment.url && (
+                          <a
+                            href={order.quote_attachment.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-xs font-bold text-[#009C3B] dark:text-[#99F90C]"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>{order.quote_attachment.filename || 'Orçamento anexo'}</span>
+                            <Download className="w-3 h-3" />
+                          </a>
+                        )}
                       </div>
                       <button
                         disabled={submitting}

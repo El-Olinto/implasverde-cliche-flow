@@ -8,7 +8,7 @@ import {
   MailCheck,
   ChevronLeft,
 } from 'lucide-react';
-import { api, formatDateTime } from '../api';
+import { api, formatDateTime, getStoredToken } from '../api';
 import { useAuth } from '../context/AuthContext';
 import type {
   ChatMessage,
@@ -74,8 +74,44 @@ export function ChatDrawer({
     }
   }
 
+  const selectedOrderRef = useRef<string | null>(selectedOrderId);
+  const selectedPeerRef = useRef<string | null>(selectedPeerId);
+  selectedOrderRef.current = selectedOrderId;
+  selectedPeerRef.current = selectedPeerId;
+
   useEffect(() => {
     loadThreads();
+    const token = getStoredToken();
+    if (!token) return;
+
+    const es = new EventSource(`/api/chat/stream?token=${encodeURIComponent(token)}`);
+    es.addEventListener('chat_message', (ev) => {
+      try {
+        const parsed = JSON.parse((ev as MessageEvent).data || '{}');
+        const msg: ChatMessage | undefined = parsed.message;
+        if (!msg) return;
+
+        const curOrder = selectedOrderRef.current;
+        const curPeer = selectedPeerRef.current;
+        const matchesOrder =
+          Boolean(curOrder) && msg.type === 'ORDER' && msg.order_id === curOrder;
+        const matchesDirect =
+          Boolean(curPeer) &&
+          msg.type === 'DIRECT' &&
+          (msg.sender_id === curPeer || msg.recipient_id === curPeer);
+
+        if (matchesOrder || matchesDirect) {
+          setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+        }
+        loadThreads();
+      } catch {
+        // ignore malformed SSE payload
+      }
+    });
+
+    return () => {
+      es.close();
+    };
   }, []);
 
   useEffect(() => {
@@ -106,7 +142,9 @@ export function ChatDrawer({
         text: trimmed,
       });
       setText('');
-      setMessages((prev) => [...prev, res.message]);
+      setMessages((prev) =>
+        prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]
+      );
       if (res.emailLogs && res.emailLogs.length > 0) {
         const recipients = res.emailLogs.map((l) => l.to).join(', ');
         setNotice(`Aviso por e-mail registrado para: ${recipients}`);
@@ -232,7 +270,7 @@ export function ChatDrawer({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-extrabold text-[#0E3801] dark:text-[#99F90C]">
-                            {t.code}
+                            {t.code || 'Sem código'}
                           </span>
                           {t.unread_count > 0 && (
                             <span className="px-2 py-0.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-[10px] font-extrabold">
@@ -330,7 +368,7 @@ export function ChatDrawer({
                   <div className="min-w-0">
                     <div className="text-sm font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] truncate">
                       {activeOrder
-                        ? `${activeOrder.code} — ${activeOrder.client_name}`
+                        ? `${activeOrder.code || 'Sem código'} — ${activeOrder.client_name}`
                         : activePeer
                         ? activePeer.peer.name
                         : ''}

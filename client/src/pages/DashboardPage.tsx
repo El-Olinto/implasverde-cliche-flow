@@ -24,7 +24,7 @@ import {
   AlertTriangle,
   Building2,
 } from 'lucide-react';
-import { api, formatBRL } from '../api';
+import { api, formatBRL, getStoredToken } from '../api';
 import { getOrderSlaInfo } from '../utils/sla';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -273,7 +273,20 @@ export function DashboardPage() {
       loadUnreadCount();
       loadPendingUsersCount();
     }, 15000);
-    return () => clearInterval(timer);
+
+    const token = getStoredToken();
+    let es: EventSource | null = null;
+    if (token) {
+      es = new EventSource(`/api/chat/stream?token=${encodeURIComponent(token)}`);
+      es.addEventListener('chat_message', () => {
+        loadUnreadCount();
+      });
+    }
+
+    return () => {
+      clearInterval(timer);
+      if (es) es.close();
+    };
   }, []);
 
   function handleSearchSubmit(e: React.FormEvent) {
@@ -285,7 +298,8 @@ export function DashboardPage() {
   const counts = data?.counts;
   const filters = ROLE_FILTERS_BY_USER[role];
   const workspace = WORKSPACE_INFO[role];
-  const canCreateOrder = role === 'COMERCIAL' || role === 'GESTOR' || role === 'DEV';
+  const canCreateOrder =
+    role === 'COMERCIAL' || role === 'CLIENTE' || role === 'GESTOR' || role === 'DEV';
   const canManageUsers = role === 'GESTOR';
   const isDev = role === 'DEV';
 
@@ -354,10 +368,10 @@ export function DashboardPage() {
                 type="button"
                 onClick={() => setShowNewModal(true)}
                 className="min-h-[40px] inline-flex items-center gap-1 px-3 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] text-white text-xs font-bold cursor-pointer"
-                title="Novo Pedido"
+                title={role === 'CLIENTE' ? 'Solicitar Novo Pedido' : 'Novo Pedido'}
               >
                 <Plus className="w-4 h-4" />
-                <span>Novo</span>
+                <span>{role === 'CLIENTE' ? 'Solicitar' : 'Novo'}</span>
               </button>
             )}
 
@@ -497,7 +511,7 @@ export function DashboardPage() {
                 onClick={() => setShowNewModal(true)}
                 className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] dark:hover:bg-[#009C3B] text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
               >
-                <Plus className="w-4 h-4" /> Novo Pedido
+                <Plus className="w-4 h-4" /> {role === 'CLIENTE' ? 'Solicitar Novo Pedido' : 'Novo Pedido'}
               </button>
             )}
 

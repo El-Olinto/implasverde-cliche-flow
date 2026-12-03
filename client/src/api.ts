@@ -13,6 +13,7 @@ import type {
   OrderDetailResponse,
   OrderEvent,
   OrdersListResponse,
+  QuoteAttachment,
   RegisterResponse,
   Role,
   SiteSettings,
@@ -113,7 +114,7 @@ export const api = {
 
   updateUser: (
     id: string,
-    payload: Partial<Pick<User, 'name' | 'role' | 'company_name' | 'active'>>
+    payload: Partial<Pick<User, 'name' | 'email' | 'role' | 'company_name' | 'active'>>
   ) =>
     request<{ user: User }>(`/api/users/${id}`, {
       method: 'PATCH',
@@ -146,6 +147,15 @@ export const api = {
   transitionOrder: (id: string, payload: Record<string, unknown>) =>
     request<{ order: Order }>(`/api/orders/${id}/transition`, {
       method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  uploadQuoteAttachment: (
+    id: string,
+    payload: { filename: string; mimeType: string; dataBase64: string }
+  ) =>
+    request<{ order: Order; quote_attachment: QuoteAttachment }>(`/api/orders/${id}/quote-attachment`, {
+      method: 'POST',
       body: JSON.stringify(payload),
     }),
 

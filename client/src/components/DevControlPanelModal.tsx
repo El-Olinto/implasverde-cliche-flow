@@ -21,6 +21,9 @@ import {
   XCircle,
   Factory,
   Send,
+  Eye,
+  EyeOff,
+  Pencil,
 } from 'lucide-react';
 import { api, formatDateTime } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -71,6 +74,10 @@ export function DevControlPanelModal({
   const [passwordTargetId, setPasswordTargetId] = useState<string | null>(null);
   const [newPasswordValue, setNewPasswordValue] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+  const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
+  const [emailTargetId, setEmailTargetId] = useState<string | null>(null);
+  const [newEmailValue, setNewEmailValue] = useState('');
+  const [savingEmail, setSavingEmail] = useState(false);
 
   // Tab 2: Site Settings & SMTP
   const [settingsForm, setSettingsForm] = useState<SiteSettings>({
@@ -254,6 +261,28 @@ export function DevControlPanelModal({
       onUsersUpdated?.();
     } catch (err: any) {
       setError(err.message || 'Erro ao atualizar status.');
+    }
+  }
+
+  async function handleSaveEmail(userId: string) {
+    clearFeedback();
+    const trimmed = newEmailValue.trim();
+    if (!trimmed) {
+      setError('Informe um e-mail válido.');
+      return;
+    }
+    setSavingEmail(true);
+    try {
+      await api.updateUser(userId, { email: trimmed });
+      setEmailTargetId(null);
+      setNewEmailValue('');
+      await loadUsers();
+      onUsersUpdated?.();
+      setSuccess('E-mail do usuário atualizado com sucesso.');
+    } catch (err: any) {
+      setError(err.message || 'Erro ao atualizar e-mail.');
+    } finally {
+      setSavingEmail(false);
     }
   }
 
@@ -725,6 +754,8 @@ export function DevControlPanelModal({
                       users.map((u) => {
                         const isSelf = u.id === currentUser?.id;
                         const isEditingPass = passwordTargetId === u.id;
+                        const isEditingEmail = emailTargetId === u.id;
+                        const isPassVisible = Boolean(visiblePasswords[u.id]);
 
                         return (
                           <tr key={u.id} className="hover:bg-[#F5F5F5]/60 dark:hover:bg-[#142E19]/70 transition-colors">
@@ -732,7 +763,76 @@ export function DevControlPanelModal({
                               <div className="font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">
                                 {u.name} {isSelf && <span className="text-[10px] text-[#009C3B] dark:text-[#99F90C]">(Você)</span>}
                               </div>
-                              <div className="text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">{u.email}</div>
+                              {isEditingEmail ? (
+                                <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                  <input
+                                    type="email"
+                                    value={newEmailValue}
+                                    onChange={(e) => setNewEmailValue(e.target.value)}
+                                    placeholder="novo@email.com"
+                                    className="w-44 px-2.5 py-1 rounded-full border border-[#009C3B] dark:border-[#99F90C] bg-white dark:bg-[#08140B] text-[11px] text-[#1A1A1A] dark:text-[#F2F7F3] focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={savingEmail}
+                                    onClick={() => handleSaveEmail(u.id)}
+                                    className="px-2.5 py-0.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-[10px] font-bold cursor-pointer"
+                                  >
+                                    {savingEmail ? '...' : 'Salvar'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEmailTargetId(null);
+                                      setNewEmailValue('');
+                                    }}
+                                    className="px-2 py-0.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[10px] text-[#4D4D4D] dark:text-[#A7C4AE] cursor-pointer"
+                                  >
+                                    Cancelar
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-1.5 text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">
+                                  <span>{u.email}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEmailTargetId(u.id);
+                                      setNewEmailValue(u.email);
+                                      clearFeedback();
+                                    }}
+                                    className="p-0.5 rounded hover:bg-slate-200 dark:hover:bg-[#1a3a21] text-[#009C3B] dark:text-[#99F90C] cursor-pointer"
+                                    title="Alterar e-mail"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              )}
+                              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">
+                                <span>Senha:</span>
+                                <span className="font-mono text-[11px] text-[#1A1A1A] dark:text-[#F2F7F3]">
+                                  {isPassVisible
+                                    ? u.password_plain || 'Não registrada (redefina)'
+                                    : '••••••••'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setVisiblePasswords((prev) => ({
+                                      ...prev,
+                                      [u.id]: !prev[u.id],
+                                    }))
+                                  }
+                                  className="p-0.5 rounded hover:bg-slate-200 dark:hover:bg-[#1a3a21] text-[#4D4D4D] dark:text-[#A7C4AE] cursor-pointer"
+                                  title={isPassVisible ? 'Ocultar senha' : 'Visualizar senha'}
+                                >
+                                  {isPassVisible ? (
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Eye className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              </div>
                             </td>
                             <td className="py-3 px-4 text-[#4D4D4D] dark:text-[#A7C4AE]">{u.company_name}</td>
                             <td className="py-3 px-4">

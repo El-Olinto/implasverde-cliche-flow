@@ -78,10 +78,7 @@ export function ArtworkInspectorModal({
   );
 
   const selectedHistoryItem = artHistory.find((h) => h.version === selectedVersion);
-  const defaultArtSrc =
-    order.art_preview_url ||
-    order.art_url ||
-    `/api/assets/bag-preview.svg?title=${encodeURIComponent(order.client_name)}&tag=${encodeURIComponent(order.dimensions)}`;
+  const defaultArtSrc = order.art_preview_url || order.art_url || '';
   const artSrc = selectedHistoryItem?.url || defaultArtSrc;
 
   const leftCompareItem = artHistory.find((h) => h.version === compareLeftVersion);

@@ -64,7 +64,9 @@ function OrderCard({ order, onSelectOrder }: { order: Order; onSelectOrder: (o: 
       }`}
     >
       <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="text-xs font-bold text-slate-500 dark:text-[#9DB8A3]">{order.code}</span>
+        <span className="text-xs font-bold text-slate-500 dark:text-[#9DB8A3]">
+          {order.code || 'Aguardando código'}
+        </span>
         <div className="flex items-center gap-1.5 flex-wrap justify-end">
           {sla.isDelayed && (
             <span
@@ -100,7 +102,7 @@ function OrderCard({ order, onSelectOrder }: { order: Order; onSelectOrder: (o: 
             {formatBRL(order.quote_value_brl)}
           </span>
         ) : (
-          <span>{order.quantity.toLocaleString('pt-BR')} un.</span>
+          <span>{order.quantity.toLocaleString('pt-BR')} kg</span>
         )}
       </div>
     </button>
@@ -144,7 +146,9 @@ export function PipelineBoard({ orders, viewMode, onSelectOrder }: PipelineBoard
                   >
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-slate-900 dark:text-[#F2F7F3]">{order.code}</span>
+                        <span className="font-bold text-slate-900 dark:text-[#F2F7F3]">
+                          {order.code || 'Aguardando código'}
+                        </span>
                         {sla.isDelayed && (
                           <span
                             title={sla.reason}

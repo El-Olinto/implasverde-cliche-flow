@@ -30,6 +30,7 @@ export interface User {
   active: boolean;
   theme_preference?: 'light' | 'dark';
   avatar_url?: string | null;
+  password_plain?: string | null;
   created_at?: string;
 }
 
@@ -94,6 +95,14 @@ export interface ArtAnnotation {
   created_at: string;
 }
 
+export interface QuoteAttachment {
+  filename: string;
+  url: string;
+  mime_type: string;
+  size_bytes: number;
+  uploaded_at: string;
+}
+
 export interface Order {
   id: string;
   code: string;
@@ -124,6 +133,7 @@ export interface Order {
   quote_value_brl: number | null;
   quote_lead_time_days: number | null;
   quote_notes: string;
+  quote_attachment?: QuoteAttachment | null;
   delivery_tracking: string;
   client_token: string;
   supplier_token: string;

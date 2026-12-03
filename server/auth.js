@@ -40,14 +40,18 @@ function createSessionToken() {
   return `tok_${crypto.randomBytes(24).toString('hex')}`;
 }
 
-function sanitizeUser(user) {
+function sanitizeUser(user, { includePassword = false } = {}) {
   if (!user) return null;
-  const { password_hash, ...safe } = user;
-  return {
+  const { password_hash, password_plain, ...safe } = user;
+  const result = {
     ...safe,
     theme_preference: safe.theme_preference === 'dark' ? 'dark' : 'light',
     avatar_url: safe.avatar_url || null,
   };
+  if (includePassword) {
+    result.password_plain = password_plain || null;
+  }
+  return result;
 }
 
 function canUserViewOrder(user, order) {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CheckCircle2, AlertTriangle, ThumbsUp, MessageSquareWarning } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, ThumbsUp, MessageSquareWarning, FileText, Download } from 'lucide-react';
 import { api, formatBRL, formatDateTime } from '../api';
 import type { Order, OrderEvent } from '../types';
 import { BagArtPreview } from '../components/BagArtPreview';
@@ -118,7 +118,7 @@ export function ClientPortalPage() {
                 Implasverde — Portal do Cliente
               </h1>
               <p className="text-xs text-slate-500">
-                Pedido {order.code} • {order.client_name}
+                Pedido {order.code || 'Aguardando código'} • {order.client_name}
               </p>
             </div>
           </div>
@@ -157,6 +157,12 @@ export function ClientPortalPage() {
               <span className="text-slate-400 block">Impressão</span>
               <span className="font-semibold text-slate-800">{order.print_colors}</span>
             </div>
+            <div>
+              <span className="text-slate-400 block">Peso</span>
+              <span className="font-semibold text-slate-800">
+                {Number(order.quantity).toLocaleString('pt-BR')} kg
+              </span>
+            </div>
           </div>
 
           <BagArtPreview
@@ -194,6 +200,20 @@ export function ClientPortalPage() {
               </div>
               {order.quote_notes && (
                 <p className="text-xs text-amber-900 pt-1">{order.quote_notes}</p>
+              )}
+              {order.quote_attachment && order.quote_attachment.url && (
+                <div className="pt-2">
+                  <a
+                    href={order.quote_attachment.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-amber-300 text-xs font-bold text-amber-900 hover:bg-amber-100/60"
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>{order.quote_attachment.filename || 'Orçamento anexo'}</span>
+                    <Download className="w-3.5 h-3.5" />
+                  </a>
+                </div>
               )}
             </div>
           )}

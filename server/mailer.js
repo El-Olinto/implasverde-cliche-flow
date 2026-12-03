@@ -82,6 +82,7 @@ async function sendNotificationEmail({
   subject,
   text,
   html,
+  attachments = null,
   orderId = null,
   orderCode = null,
   triggeredBy = null,
@@ -129,6 +130,7 @@ async function sendNotificationEmail({
       subject: logEntry.subject,
       text: logEntry.body,
       html: html || undefined,
+      attachments: Array.isArray(attachments) && attachments.length > 0 ? attachments : undefined,
     });
 
     logEntry.status = 'enviado_smtp';

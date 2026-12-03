@@ -198,11 +198,14 @@ function validateAndApplyTransition(order, payload) {
   }
 
   if (to_status === STATUSES.AGUARDANDO_APROVACAO_ARTE) {
-    const nextArtUrl = (payload.art_url ?? order.art_url ?? '').trim();
+    const nextArtUrl = (payload.art_url ?? order.art_preview_url ?? order.art_url ?? '').trim();
     if (!nextArtUrl) {
-      return { error: 'Informe a URL ou selecione um preview da arte antes de enviar para aprovação.' };
+      return { error: 'Anexe uma arte antes de enviar o pedido para aprovação do cliente.' };
     }
     updates.art_url = nextArtUrl;
+    if (!order.art_preview_url) {
+      updates.art_preview_url = nextArtUrl;
+    }
     if (payload.art_notes !== undefined) {
       updates.art_notes = String(payload.art_notes).trim();
     }
@@ -242,6 +245,9 @@ function validateAndApplyTransition(order, payload) {
     updates.quote_lead_time_days = Math.round(days);
     if (payload.quote_notes !== undefined) {
       updates.quote_notes = String(payload.quote_notes).trim();
+    }
+    if (payload.quote_attachment !== undefined) {
+      updates.quote_attachment = payload.quote_attachment;
     }
   }
 
@@ -293,18 +299,19 @@ function buildWhatsApp(phone, text) {
 function generateDrafts(order, baseUrl = 'http://localhost:5173') {
   const clientLink = `${baseUrl}/aprovacao/${order.client_token}`;
   const supplierLink = `${baseUrl}/fornecedor/${order.supplier_token}`;
+  const orderCodeLabel = order.code || 'Aguardando código';
   const drafts = [];
 
   if (order.status === STATUSES.AGUARDANDO_APROVACAO_ARTE) {
-    const subject = `[Implasverde] Aprovação de Arte v${order.art_version} - Pedido ${order.code} (${order.client_name})`;
+    const subject = `[Implasverde] Aprovação de Arte v${order.art_version} - Pedido ${orderCodeLabel} (${order.client_name})`;
     const body =
       `Olá ${order.client_name},\n\n` +
       `A arte (versão v${order.art_version}) da sua sacola personalizada está pronta para revisão!\n\n` +
-      `• Pedido: ${order.code}\n` +
+      `• Pedido: ${orderCodeLabel}\n` +
       `• Modelo: ${order.bag_type} (${order.dimensions})\n` +
       `• Material: ${order.material}\n` +
       `• Impressão: ${order.print_colors}\n` +
-      `• Quantidade: ${Number(order.quantity).toLocaleString('pt-BR')} un.\n` +
+      `• Peso: ${Number(order.quantity).toLocaleString('pt-BR')} kg\n` +
       (order.art_notes ? `• Observações do Design: ${order.art_notes}\n` : '') +
       `\nAcesse o link abaixo para visualizar a arte e clicar em Aprovar ou Solicitar Ajuste (não precisa de senha):\n` +
       `${clientLink}\n\n` +
@@ -326,10 +333,10 @@ function generateDrafts(order, baseUrl = 'http://localhost:5173') {
   }
 
   if (order.status === STATUSES.AGUARDANDO_ORCAMENTO_CLICHERIA) {
-    const subject = `[Implasverde] Solicitação de Orçamento de Clichê - ${order.code} (${order.client_name})`;
+    const subject = `[Implasverde] Solicitação de Orçamento de Clichê - ${orderCodeLabel} (${order.client_name})`;
     const body =
       `Olá equipe ${order.clicheria_name || 'da Clicheria'},\n\n` +
-      `Solicitamos orçamento para confecção de clichê referente ao pedido ${order.code} (arte v${order.art_version} já aprovada pelo cliente):\n\n` +
+      `Solicitamos orçamento para confecção de clichê referente ao pedido ${orderCodeLabel} (arte v${order.art_version} já aprovada pelo cliente):\n\n` +
       `• Cliente: ${order.client_name}\n` +
       `• Tipo de Sacola: ${order.bag_type}\n` +
       `• Dimensões: ${order.dimensions}\n` +
@@ -356,13 +363,18 @@ function generateDrafts(order, baseUrl = 'http://localhost:5173') {
   }
 
   if (order.status === STATUSES.AGUARDANDO_APROVACAO_ORCAMENTO) {
-    const subject = `[Implasverde] Aprovação de Orçamento do Clichê - ${order.code}`;
+    const quoteAttachmentLine =
+      order.quote_attachment && order.quote_attachment.url
+        ? `• Orçamento Anexo: ${baseUrl}${order.quote_attachment.url}\n`
+        : '';
+    const subject = `[Implasverde] Aprovação de Orçamento do Clichê - ${orderCodeLabel}`;
     const body =
       `Olá ${order.client_name},\n\n` +
-      `Recebemos o orçamento do clichê para produção da sua sacola (${order.code}):\n\n` +
+      `Recebemos o orçamento do clichê para produção da sua sacola (${orderCodeLabel}):\n\n` +
       `• Valor do Clichê: ${formatBRL(order.quote_value_brl)}\n` +
       `• Prazo de Produção do Clichê: ${order.quote_lead_time_days} dias úteis\n` +
       (order.quote_notes ? `• Especificação: ${order.quote_notes}\n` : '') +
+      quoteAttachmentLine +
       `\nPara autorizar a produção imediatamente, acesse o link abaixo e clique em Aprovar Orçamento:\n` +
       `${clientLink}\n\n` +
       `Atenciosamente,\nEquipe Implasverde`;
@@ -383,10 +395,10 @@ function generateDrafts(order, baseUrl = 'http://localhost:5173') {
   }
 
   if (order.status === STATUSES.EM_PRODUCAO_CLICHE) {
-    const subject = `[Implasverde] ORDEM DE PRODUÇÃO APROVADA - ${order.code} (${order.client_name})`;
+    const subject = `[Implasverde] ORDEM DE PRODUÇÃO APROVADA - ${orderCodeLabel} (${order.client_name})`;
     const body =
       `Olá equipe ${order.clicheria_name || 'da Clicheria'},\n\n` +
-      `O orçamento do pedido ${order.code} foi APROVADO pelo cliente. Autorizamos a produção imediata do clichê!\n\n` +
+      `O orçamento do pedido ${orderCodeLabel} foi APROVADO pelo cliente. Autorizamos a produção imediata do clichê!\n\n` +
       `• Valor Aprovado: ${formatBRL(order.quote_value_brl)}\n` +
       `• Prazo Combinado: ${order.quote_lead_time_days} dias úteis\n` +
       `• Sacola: ${order.bag_type} (${order.dimensions}) — ${order.print_colors}\n` +
@@ -411,10 +423,10 @@ function generateDrafts(order, baseUrl = 'http://localhost:5173') {
   }
 
   if (order.status === STATUSES.CLICHE_ENTREGUE) {
-    const subject = `[Implasverde] Clichê Recebido - Pedido ${order.code} pronto para impressão`;
+    const subject = `[Implasverde] Clichê Recebido - Pedido ${orderCodeLabel} pronto para impressão`;
     const body =
       `Olá ${order.commercial_owner || 'Comercial'},\n\n` +
-      `O clichê do pedido ${order.code} (${order.client_name}) foi recebido e conferido na Implasverde` +
+      `O clichê do pedido ${orderCodeLabel} (${order.client_name}) foi recebido e conferido na Implasverde` +
       (order.delivery_tracking ? ` (${order.delivery_tracking})` : '') +
       `.\n\nO pedido está liberado para programação de máquina/produção das sacolas!`;
 

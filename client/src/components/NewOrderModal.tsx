@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, PlusCircle } from 'lucide-react';
 import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
 
 interface NewOrderModalProps {
   onClose: () => void;
@@ -27,16 +28,18 @@ const BAG_TYPES = [
 ];
 
 export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
+  const { user } = useAuth();
+  const isClient = user?.role === 'CLIENTE';
   const [form, setForm] = useState({
-    client_name: '',
-    client_email: '',
+    client_name: isClient ? (user?.company_name || user?.name || '') : '',
+    client_email: isClient ? (user?.email || '') : '',
     client_phone: '',
-    commercial_owner: 'Mariana (Comercial)',
+    commercial_owner: isClient ? 'Portal do Cliente' : 'Mariana (Comercial)',
     bag_type: 'Sacola Alça Camiseta',
     dimensions: '40x50 cm',
     material: 'PEAD Virgem 0,04mm',
     print_colors: '2 cores (Verde + Branco)',
-    quantity: 10000,
+    quantity: 100,
     notes: '',
   });
   const [loading, setLoading] = useState(false);
@@ -62,9 +65,13 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
       <div className="bg-white dark:bg-[#0F2414] rounded-none sm:rounded-2xl shadow-2xl w-full max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col border-0 sm:border border-slate-200 dark:border-[#1D3B24] overflow-hidden">
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-[#1D3B24] sticky top-0 bg-white dark:bg-[#0F2414] z-10 shrink-0">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-[#F2F7F3]">Novo Pedido — Comercial</h2>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-[#F2F7F3]">
+              {isClient ? 'Solicitar Novo Pedido' : 'Novo Pedido — Comercial'}
+            </h2>
             <p className="text-xs text-slate-500 dark:text-[#9DB8A3]">
-              Cadastre as especificações da sacola para iniciar o fluxo no Design.
+              {isClient
+                ? 'Envie as especificações da sua sacola para iniciarmos a criação da arte.'
+                : 'Cadastre as especificações da sacola para iniciar o fluxo no Design.'}
             </p>
           </div>
           <button
@@ -96,16 +103,18 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
                 className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
-                Responsável Comercial
-              </label>
-              <input
-                value={form.commercial_owner}
-                onChange={(e) => setForm({ ...form, commercial_owner: e.target.value })}
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
-              />
-            </div>
+            {!isClient && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
+                  Responsável Comercial
+                </label>
+                <input
+                  value={form.commercial_owner}
+                  onChange={(e) => setForm({ ...form, commercial_owner: e.target.value })}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
+                />
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -115,10 +124,11 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
               </label>
               <input
                 type="email"
+                disabled={isClient}
                 value={form.client_email}
                 onChange={(e) => setForm({ ...form, client_email: e.target.value })}
                 placeholder="compras@cliente.com.br"
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] disabled:opacity-70 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
             <div>
@@ -195,12 +205,12 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
-                Quantidade (un.)
+                Peso (kg)
               </label>
               <input
                 type="number"
-                min={500}
-                step={500}
+                min={1}
+                step="0.5"
                 value={form.quantity}
                 onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
                 className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
