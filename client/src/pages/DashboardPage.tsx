@@ -124,7 +124,18 @@ export function DashboardPage() {
   const [showDevModal, setShowDevModal] = useState(false);
   const [announcementBanner, setAnnouncementBanner] = useState('');
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [pendingUsersCount, setPendingUsersCount] = useState(0);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+
+  async function loadPendingUsersCount() {
+    if (user?.role !== 'DEV') return;
+    try {
+      const res = await api.listUsers();
+      setPendingUsersCount(res.users.filter((u) => u.approval_status === 'PENDENTE').length);
+    } catch {
+      // ignore
+    }
+  }
 
   async function loadUnreadCount() {
     try {
@@ -154,11 +165,15 @@ export function DashboardPage() {
 
   useEffect(() => {
     loadUnreadCount();
+    loadPendingUsersCount();
     api
       .getPublicSettings()
       .then((s) => setAnnouncementBanner(s.announcement_banner || ''))
       .catch(() => {});
-    const timer = setInterval(loadUnreadCount, 15000);
+    const timer = setInterval(() => {
+      loadUnreadCount();
+      loadPendingUsersCount();
+    }, 15000);
     return () => clearInterval(timer);
   }, []);
 
@@ -239,6 +254,11 @@ export function DashboardPage() {
                 title="Abrir Painel de Controle DEV"
               >
                 <Terminal className="w-4 h-4" /> Painel Dev
+                {pendingUsersCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-[#0E3801] text-[10px] font-extrabold leading-none">
+                    {pendingUsersCount}
+                  </span>
+                )}
               </button>
             )}
 
@@ -463,8 +483,12 @@ export function DashboardPage() {
 
       {showDevModal && (
         <DevControlPanelModal
-          onClose={() => setShowDevModal(false)}
+          onClose={() => {
+            setShowDevModal(false);
+            loadPendingUsersCount();
+          }}
           onSettingsUpdated={(s) => setAnnouncementBanner(s.announcement_banner || '')}
+          onUsersUpdated={loadPendingUsersCount}
         />
       )}
     </div>

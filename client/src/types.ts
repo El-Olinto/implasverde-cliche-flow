@@ -17,18 +17,28 @@ export type OrderStatus =
 
 export type ActorRole = Role;
 
+export type ApprovalStatus = 'PENDENTE' | 'APROVADO' | 'REJEITADO';
+
 export interface User {
   id: string;
   name: string;
   email: string;
   role: Role;
+  requested_role?: Role;
   company_name: string;
+  approval_status?: ApprovalStatus;
   active: boolean;
   created_at?: string;
 }
 
 export interface AuthResponse {
   token: string;
+  user: User;
+}
+
+export interface RegisterResponse {
+  ok: boolean;
+  message: string;
   user: User;
 }
 

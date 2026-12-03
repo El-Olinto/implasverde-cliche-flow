@@ -16,14 +16,18 @@ import {
   RefreshCw,
   Mail,
   Activity,
+  Clock,
+  Check,
+  XCircle,
 } from 'lucide-react';
-import { api } from '../api';
+import { api, formatDateTime } from '../api';
 import { useAuth } from '../context/AuthContext';
 import type { DevOverview, Role, SiteSettings, User } from '../types';
 
 interface DevControlPanelModalProps {
   onClose: () => void;
   onSettingsUpdated?: (settings: SiteSettings) => void;
+  onUsersUpdated?: () => void;
 }
 
 type TabId = 'users' | 'settings' | 'database';
@@ -39,7 +43,11 @@ function formatUptime(seconds: number): string {
   return `${secs}s`;
 }
 
-export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlPanelModalProps) {
+export function DevControlPanelModal({
+  onClose,
+  onSettingsUpdated,
+  onUsersUpdated,
+}: DevControlPanelModalProps) {
   const { user: currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState<TabId>('users');
   const [error, setError] = useState('');
@@ -48,6 +56,8 @@ export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlP
   // Tab 1: Users & Passwords
   const [users, setUsers] = useState<User[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
+  const [pendingRoleMap, setPendingRoleMap] = useState<Record<string, Role>>({});
+  const [approvingId, setApprovingId] = useState<string | null>(null);
   const [creatingUser, setCreatingUser] = useState(false);
   const [newUserForm, setNewUserForm] = useState({
     name: '',
@@ -85,6 +95,15 @@ export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlP
     try {
       const res = await api.listUsers();
       setUsers(res.users);
+      setPendingRoleMap((prev) => {
+        const next = { ...prev };
+        for (const u of res.users) {
+          if (u.approval_status === 'PENDENTE' && !next[u.id]) {
+            next[u.id] = u.requested_role || u.role;
+          }
+        }
+        return next;
+      });
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar usuários.');
     } finally {
@@ -144,6 +163,7 @@ export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlP
       setSuccess('Usuário criado com sucesso.');
       await loadUsers();
       await loadOverview();
+      onUsersUpdated?.();
     } catch (err: any) {
       setError(err.message || 'Erro ao criar usuário.');
     } finally {
@@ -169,6 +189,7 @@ export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlP
       setSuccess(`Usuário ${u.name} ${!u.active ? 'reativado' : 'desativado'}.`);
       await loadUsers();
       await loadOverview();
+      onUsersUpdated?.();
     } catch (err: any) {
       setError(err.message || 'Erro ao atualizar status.');
     }
@@ -193,6 +214,30 @@ export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlP
     }
   }
 
+  async function handleApprovalDecision(u: User, decision: 'APROVADO' | 'REJEITADO') {
+    clearFeedback();
+    setApprovingId(u.id);
+    try {
+      const chosenRole = pendingRoleMap[u.id] || u.requested_role || u.role;
+      await api.approveUser(u.id, {
+        decision,
+        role: decision === 'APROVADO' ? chosenRole : undefined,
+      });
+      setSuccess(
+        decision === 'APROVADO'
+          ? `Acesso de ${u.name} aprovado como ${chosenRole}! E-mail de notificação registrado.`
+          : `Solicitação de ${u.name} rejeitada.`
+      );
+      await loadUsers();
+      await loadOverview();
+      onUsersUpdated?.();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao processar solicitação.');
+    } finally {
+      setApprovingId(null);
+    }
+  }
+
   async function handleDeleteUser(u: User) {
     clearFeedback();
     if (u.id === currentUser?.id) {
@@ -207,6 +252,7 @@ export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlP
       setSuccess(`Usuário ${u.name} excluído.`);
       await loadUsers();
       await loadOverview();
+      onUsersUpdated?.();
     } catch (err: any) {
       setError(err.message || 'Erro ao excluir usuário.');
     }
@@ -266,6 +312,8 @@ export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlP
     }
   }
 
+  const pendingUsers = users.filter((u) => u.approval_status === 'PENDENTE');
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E3801]/60 backdrop-blur-xs p-4">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col border border-[#E6E6E6] overflow-hidden">
@@ -310,6 +358,11 @@ export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlP
             }`}
           >
             <UsersIcon className="w-4 h-4" /> Usuários & Senhas
+            {pendingUsers.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-[#0E3801] text-[10px] font-extrabold leading-none">
+                {pendingUsers.length}
+              </span>
+            )}
           </button>
 
           <button
@@ -360,6 +413,87 @@ export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlP
           {/* TAB 1: USUÁRIOS & SENHAS */}
           {activeTab === 'users' && (
             <div className="space-y-5">
+              {pendingUsers.length > 0 && (
+                <div className="bg-amber-50/90 rounded-2xl p-4 border-2 border-amber-300 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-amber-900 flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-amber-600" />
+                      Solicitações de Acesso Pendentes ({pendingUsers.length})
+                    </div>
+                    <span className="text-[11px] font-semibold text-amber-800">
+                      Revise o perfil e aprove ou rejeite com 1 clique
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {pendingUsers.map((u) => {
+                      const isProcessing = approvingId === u.id;
+                      const selectedRole = pendingRoleMap[u.id] || u.requested_role || u.role;
+                      return (
+                        <div
+                          key={u.id}
+                          className="bg-white rounded-2xl p-3.5 border border-amber-200 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-extrabold text-sm text-[#1A1A1A]">{u.name}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase">
+                                Solicitou: {u.requested_role || u.role}
+                              </span>
+                            </div>
+                            <div className="text-xs text-[#4D4D4D] mt-0.5">
+                              {u.email} • <span className="font-semibold">{u.company_name}</span>
+                              {u.created_at && ` • ${formatDateTime(u.created_at)}`}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              value={selectedRole}
+                              disabled={isProcessing}
+                              onChange={(e) =>
+                                setPendingRoleMap((prev) => ({
+                                  ...prev,
+                                  [u.id]: e.target.value as Role,
+                                }))
+                              }
+                              className="px-3 py-1.5 rounded-full border border-[#E6E6E6] bg-white text-xs font-bold text-[#0E3801]"
+                              title="Definir perfil ao aprovar"
+                            >
+                              {ALL_ROLES.map((r) => (
+                                <option key={r} value={r}>
+                                  {r}
+                                </option>
+                              ))}
+                            </select>
+
+                            <button
+                              type="button"
+                              disabled={isProcessing}
+                              onClick={() => handleApprovalDecision(u, 'APROVADO')}
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              Aprovar
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isProcessing}
+                              onClick={() => handleApprovalDecision(u, 'REJEITADO')}
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              Rejeitar
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <form
                 onSubmit={handleCreateUser}
                 className="bg-[#F5F5F5] rounded-2xl p-4 border border-[#E6E6E6] space-y-3"
@@ -443,7 +577,9 @@ export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlP
                       users.map((u) => {
                         const isSelf = u.id === currentUser?.id;
                         const isEditingPass = passwordTargetId === u.id;
-                        return (
+                        const pendingUsers = users.filter((u) => u.approval_status === 'PENDENTE');
+
+  return (
                           <tr key={u.id} className="hover:bg-[#F5F5F5]/60">
                             <td className="py-3 px-4">
                               <div className="font-bold text-[#1A1A1A]">
@@ -466,7 +602,15 @@ export function DevControlPanelModal({ onClose, onSettingsUpdated }: DevControlP
                               </select>
                             </td>
                             <td className="py-3 px-4">
-                              {u.active ? (
+                              {u.approval_status === 'PENDENTE' ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">
+                                  <Clock className="w-3 h-3" /> Pendente
+                                </span>
+                              ) : u.approval_status === 'REJEITADO' ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[11px]">
+                                  <XCircle className="w-3 h-3" /> Rejeitado
+                                </span>
+                              ) : u.active ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#99F90C]/30 text-[#0E3801] font-bold text-[11px]">
                                   <CheckCircle2 className="w-3 h-3" /> Ativo
                                 </span>

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, getStoredToken, setStoredToken } from '../api';
-import type { User } from '../types';
+import type { RegisterResponse, Role, User } from '../types';
 
 interface AuthContextValue {
   user: User | null;
@@ -11,7 +11,8 @@ interface AuthContextValue {
     email: string;
     password: string;
     company_name?: string;
-  }) => Promise<User>;
+    requested_role?: Role;
+  }) => Promise<RegisterResponse>;
   logout: () => Promise<void>;
 }
 
@@ -49,11 +50,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email: string;
     password: string;
     company_name?: string;
-  }): Promise<User> {
-    const res = await api.register(payload);
-    setStoredToken(res.token);
-    setUser(res.user);
-    return res.user;
+    requested_role?: Role;
+  }): Promise<RegisterResponse> {
+    return api.register(payload);
   }
 
   async function logout(): Promise<void> {

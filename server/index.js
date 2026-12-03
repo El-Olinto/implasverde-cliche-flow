@@ -65,7 +65,7 @@ function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Sessão expirada. Faça login novamente.' });
   }
   const user = db.users.find((u) => u.id === session.user_id);
-  if (!user || !user.active) {
+  if (!user || !user.active || (user.approval_status && user.approval_status !== 'APROVADO')) {
     return res.status(401).json({ error: 'Usuário inativo ou não encontrado.' });
   }
   req.user = sanitizeUser(user);
@@ -171,7 +171,7 @@ app.get('/api/assets/:name', (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '4.0.0', timestamp: new Date().toISOString() });
+  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '5.0.0', timestamp: new Date().toISOString() });
 });
 
 app.get('/api/settings/public', (req, res) => {
@@ -198,8 +198,11 @@ app.post('/api/auth/login', (req, res) => {
   if (!user || !verifyPassword(password, user.password_hash)) {
     return res.status(401).json({ error: 'E-mail ou senha inválidos.' });
   }
-  if (!user.active) {
-    return res.status(401).json({ error: 'Conta desativada. Contate o Gestor.' });
+  if (user.approval_status === 'PENDENTE') {
+    return res.status(403).json({ error: 'Sua conta está aguardando aprovação do administrador.' });
+  }
+  if (user.approval_status === 'REJEITADO' || !user.active) {
+    return res.status(403).json({ error: 'Acesso não autorizado ou recusado.' });
   }
 
   const token = createSessionToken();
@@ -227,8 +230,16 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
 
-app.post('/api/auth/register', (req, res) => {
-  const { name, email, password, company_name } = req.body || {};
+const PUBLIC_REQUEST_ROLES = [
+  ROLES.COMERCIAL,
+  ROLES.DESIGN,
+  ROLES.CLIENTE,
+  ROLES.CLICHERIA,
+  ROLES.GESTOR,
+];
+
+app.post('/api/auth/register', async (req, res) => {
+  const { name, email, password, company_name, requested_role, role } = req.body || {};
   const normalizedEmail = String(email || '').trim().toLowerCase();
   if (!String(name || '').trim() || !normalizedEmail || !password) {
     return res.status(400).json({ error: 'Informe nome, e-mail e senha.' });
@@ -240,12 +251,17 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(400).json({ error: 'A senha deve ter pelo menos 4 caracteres.' });
   }
 
+  const chosenRole = requested_role || role || ROLES.CLIENTE;
+  if (!PUBLIC_REQUEST_ROLES.includes(chosenRole)) {
+    return res.status(400).json({ error: 'Perfil solicitado inválido para auto-cadastro.' });
+  }
+
   const db = readDb();
   if (db.settings && db.settings.allow_client_registration === false) {
-    return res.status(403).json({ error: 'O cadastro público de clientes está desativado pelo administrador.' });
+    return res.status(403).json({ error: 'As solicitações de acesso estão desativadas pelo administrador.' });
   }
   if (db.users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
-    return res.status(409).json({ error: 'Já existe uma conta com este e-mail.' });
+    return res.status(409).json({ error: 'Já existe uma conta ou solicitação com este e-mail.' });
   }
 
   const now = new Date();
@@ -254,31 +270,33 @@ app.post('/api/auth/register', (req, res) => {
     name: String(name).trim(),
     email: normalizedEmail,
     password_hash: hashPassword(password),
-    role: ROLES.CLIENTE,
+    role: chosenRole,
+    requested_role: chosenRole,
     company_name: String(company_name || name).trim(),
-    active: true,
+    approval_status: 'PENDENTE',
+    active: false,
     created_at: now.toISOString(),
   };
 
-  // Vincula automaticamente pedidos existentes com o mesmo client_email
-  for (const ord of db.orders) {
-    if (!ord.client_user_id && ord.client_email && ord.client_email.toLowerCase() === normalizedEmail) {
-      ord.client_user_id = newUser.id;
-    }
-  }
-
-  const token = createSessionToken();
-  const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   db.users.push(newUser);
-  db.sessions.push({
-    token,
-    user_id: newUser.id,
-    created_at: now.toISOString(),
-    expires_at: expires.toISOString(),
+
+  const emailLog = await sendNotificationEmail({
+    to: 'fabricioguilherme445@gmail.com',
+    toName: 'Fabricio Olinto',
+    subject: `[Implasverde] Nova solicitação de acesso: ${newUser.name} (${chosenRole})`,
+    text: `Olá Fabricio,\n\nUma nova solicitação de acesso foi enviada na plataforma:\n\nNome: ${newUser.name}\nEmpresa / Setor: ${newUser.company_name}\nE-mail: ${newUser.email}\nPerfil Solicitado: ${chosenRole}\n\nAcesse o Painel Dev -> Usuários & Senhas para aprovar ou rejeitar esta solicitação.`,
+    triggeredBy: newUser.id,
+    fromName: db.settings?.smtp_from_name,
   });
+  db.email_logs = db.email_logs || [];
+  db.email_logs.push(emailLog);
   writeDb(db);
 
-  res.status(201).json({ token, user: sanitizeUser(newUser) });
+  res.status(201).json({
+    ok: true,
+    message: 'Solicitação enviada! Aguardando aprovação do administrador.',
+    user: sanitizeUser(newUser),
+  });
 });
 
 // ==================== GESTÃO DE USUÁRIOS (/api/users — GESTOR & DEV) ====================
@@ -312,6 +330,7 @@ app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, 
     password_hash: hashPassword(password),
     role,
     company_name: String(company_name || 'Implasverde').trim(),
+    approval_status: 'APROVADO',
     active: true,
     created_at: new Date().toISOString(),
   };
@@ -353,6 +372,76 @@ app.patch('/api/users/:id', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (
 
   writeDb(db);
   res.json({ user: sanitizeUser(db.users[idx]) });
+});
+
+app.patch('/api/users/:id/approval', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), async (req, res) => {
+  const { decision, role } = req.body || {};
+  if (decision !== 'APROVADO' && decision !== 'REJEITADO') {
+    return res.status(400).json({ error: 'Decisão inválida. Use APROVADO ou REJEITADO.' });
+  }
+
+  const db = readDb();
+  const idx = db.users.findIndex((u) => u.id === req.params.id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Usuário não encontrado.' });
+  }
+
+  const targetUser = db.users[idx];
+  if (targetUser.role === ROLES.DEV && req.user.role !== ROLES.DEV) {
+    return res.status(403).json({ error: 'Apenas usuários DEV podem alterar contas DEV.' });
+  }
+
+  if (role !== undefined) {
+    if (!ALL_ROLES.includes(role)) {
+      return res.status(400).json({ error: `Papel inválido: ${role}` });
+    }
+    if (role === ROLES.DEV && req.user.role !== ROLES.DEV) {
+      return res.status(403).json({ error: 'Apenas usuários DEV podem atribuir papel DEV.' });
+    }
+    targetUser.role = role;
+  }
+
+  targetUser.approval_status = decision;
+  if (decision === 'APROVADO') {
+    targetUser.active = true;
+    targetUser.approved_by = req.user.id;
+    targetUser.approved_at = new Date().toISOString();
+    if (targetUser.role === ROLES.CLIENTE) {
+      for (const ord of db.orders) {
+        if (!ord.client_user_id && ord.client_email && ord.client_email.toLowerCase() === targetUser.email.toLowerCase()) {
+          ord.client_user_id = targetUser.id;
+        }
+      }
+    }
+  } else {
+    targetUser.active = false;
+    targetUser.rejected_by = req.user.id;
+    targetUser.rejected_at = new Date().toISOString();
+    db.sessions = (db.sessions || []).filter((s) => s.user_id !== targetUser.id);
+  }
+
+  const emailSubject =
+    decision === 'APROVADO'
+      ? '[Implasverde] Seu acesso ao Clichê Flow foi aprovado!'
+      : '[Implasverde] Atualização sobre sua solicitação de acesso';
+  const emailText =
+    decision === 'APROVADO'
+      ? `Olá ${targetUser.name},\n\nSua solicitação de acesso ao Implasverde Clichê Flow foi APROVADA!\n\nPerfil atribuído: ${targetUser.role}\nE-mail de acesso: ${targetUser.email}\n\nVocê já pode fazer login na plataforma.`
+      : `Olá ${targetUser.name},\n\nSua solicitação de acesso ao Implasverde Clichê Flow não foi autorizada neste momento.\nCaso tenha dúvidas, entre em contato com a equipe Implasverde.`;
+
+  const emailLog = await sendNotificationEmail({
+    to: targetUser.email,
+    toName: targetUser.name,
+    subject: emailSubject,
+    text: emailText,
+    triggeredBy: req.user.id,
+    fromName: db.settings?.smtp_from_name,
+  });
+  db.email_logs = db.email_logs || [];
+  db.email_logs.push(emailLog);
+
+  writeDb(db);
+  res.json({ user: sanitizeUser(targetUser), emailLog });
 });
 
 app.patch('/api/users/:id/password', requireAuth, requireRole(ROLES.DEV), (req, res) => {
@@ -398,6 +487,7 @@ app.get('/api/dev/overview', requireAuth, requireRole(ROLES.DEV), (req, res) => 
       orders: (db.orders || []).length,
       users: (db.users || []).length,
       active_users: (db.users || []).filter((u) => u.active).length,
+      pending_users: (db.users || []).filter((u) => u.approval_status === 'PENDENTE').length,
       active_sessions: activeSessions.length,
       chat_messages: (db.chat_messages || []).length,
       email_logs: (db.email_logs || []).length,
@@ -408,7 +498,7 @@ app.get('/api/dev/overview', requireAuth, requireRole(ROLES.DEV), (req, res) => 
     smtp_configured: Boolean(getSmtpConfig()),
     smtp_host: process.env.SMTP_HOST || null,
     smtp_from: process.env.SMTP_FROM || process.env.SMTP_USER || null,
-    version: '4.0.0',
+    version: '5.0.0',
   });
 });
 

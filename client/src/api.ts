@@ -12,6 +12,7 @@ import type {
   OrderDetailResponse,
   OrderEvent,
   OrdersListResponse,
+  RegisterResponse,
   Role,
   SiteSettings,
   User,
@@ -71,8 +72,9 @@ export const api = {
     email: string;
     password: string;
     company_name?: string;
+    requested_role?: Role;
   }) =>
-    request<AuthResponse>('/api/auth/register', {
+    request<RegisterResponse>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -96,6 +98,12 @@ export const api = {
     payload: Partial<Pick<User, 'name' | 'role' | 'company_name' | 'active'>>
   ) =>
     request<{ user: User }>(`/api/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  approveUser: (id: string, payload: { decision: 'APROVADO' | 'REJEITADO'; role?: Role }) =>
+    request<{ user: User; emailLog?: EmailLog }>(`/api/users/${id}/approval`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),

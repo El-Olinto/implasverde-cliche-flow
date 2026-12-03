@@ -1,62 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Mail, ArrowRight, ShieldCheck, Sparkles, Layers, CheckCircle2, UserPlus, Building2, User as UserIcon } from 'lucide-react';
+import { Lock, Mail, ArrowRight, ShieldCheck, Sparkles, CheckCircle2, UserPlus, Building2, User as UserIcon, Briefcase } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api';
 import { ImplasverdeLogo } from '../components/ImplasverdeLogo';
 import type { Role } from '../types';
 
-interface DemoAccount {
-  role: Role;
-  label: string;
-  sublabel: string;
-  email: string;
-  badgeClass: string;
-}
-
-const DEMO_ACCOUNTS: DemoAccount[] = [
-  {
-    role: 'COMERCIAL',
-    label: 'Comercial',
-    sublabel: 'Mariana Silva',
-    email: 'comercial@implasverde.ind.br',
-    badgeClass: 'bg-emerald-50 text-[#064C26] border-[#009C3B]/30 hover:bg-[#009C3B] hover:text-white',
-  },
-  {
-    role: 'DEV',
-    label: 'Dev + Design',
-    sublabel: 'Fabricio Olinto',
-    email: 'fabricioguilherme445@gmail.com',
-    badgeClass: 'bg-slate-900 text-[#99F90C] border-slate-900 hover:bg-slate-800',
-  },
-  {
-    role: 'CLIENTE',
-    label: 'Cliente (Verde Vale)',
-    sublabel: 'João Mendes',
-    email: 'compras@verdevale.com.br',
-    badgeClass: 'bg-lime-50 text-[#0E3801] border-[#99F90C] hover:bg-[#99F90C] hover:text-[#0E3801]',
-  },
-  {
-    role: 'CLIENTE',
-    label: 'Cliente (Pão Dourado)',
-    sublabel: 'Carla Souza',
-    email: 'contato@paodourado.com.br',
-    badgeClass: 'bg-lime-50 text-[#0E3801] border-[#99F90C] hover:bg-[#99F90C] hover:text-[#0E3801]',
-  },
-  {
-    role: 'CLICHERIA',
-    label: 'Clicheria',
-    sublabel: 'Clicheria Paulista',
-    email: 'orcamentos@clicheriapaulista.com.br',
-    badgeClass: 'bg-emerald-50 text-[#064C26] border-[#009C3B]/30 hover:bg-[#009C3B] hover:text-white',
-  },
-  {
-    role: 'GESTOR',
-    label: 'Gestor / Admin',
-    sublabel: 'Diretoria',
-    email: 'gestor@implasverde.ind.br',
-    badgeClass: 'bg-[#0E3801] text-[#99F90C] border-[#0E3801] hover:bg-[#064C26]',
-  },
+const REQUESTABLE_ROLES: { value: Role; label: string }[] = [
+  { value: 'COMERCIAL', label: 'Comercial' },
+  { value: 'DESIGN', label: 'Design' },
+  { value: 'CLIENTE', label: 'Cliente' },
+  { value: 'CLICHERIA', label: 'Clicheria' },
+  { value: 'GESTOR', label: 'Gestor' },
 ];
 
 export function LoginPage() {
@@ -67,10 +22,12 @@ export function LoginPage() {
   const [allowRegistration, setAllowRegistration] = useState(true);
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
+  const [requestedRole, setRequestedRole] = useState<Role>('CLIENTE');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
     api
@@ -82,31 +39,28 @@ export function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setSuccessMsg('');
     setLoading(true);
     try {
       if (mode === 'register') {
-        await register({ name, email, password, company_name: companyName });
+        const res = await register({
+          name,
+          email,
+          password,
+          company_name: companyName,
+          requested_role: requestedRole,
+        });
+        setSuccessMsg(res.message || 'Solicitação enviada! Aguardando aprovação do administrador.');
+        setName('');
+        setCompanyName('');
+        setEmail('');
+        setPassword('');
       } else {
         await login(email, password);
+        navigate('/', { replace: true });
       }
-      navigate('/', { replace: true });
     } catch (err: any) {
       setError(err.message || 'Falha ao autenticar.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleDemoLogin(demoEmail: string) {
-    setError('');
-    setEmail(demoEmail);
-    setPassword('implas123');
-    setLoading(true);
-    try {
-      await login(demoEmail, 'implas123');
-      navigate('/', { replace: true });
-    } catch (err: any) {
-      setError(err.message || 'Falha no acesso demo.');
     } finally {
       setLoading(false);
     }
@@ -121,7 +75,7 @@ export function LoginPage() {
 
           <div className="space-y-4 max-w-xl">
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#99F90C] text-[#0E3801] text-xs font-extrabold uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" /> Plataforma Clichê Flow v4
+              <Sparkles className="w-3.5 h-3.5" /> Plataforma Clichê Flow v5
             </span>
             <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight">
               Gestão integrada de artes, aprovações e clichês em um só fluxo.
@@ -171,6 +125,7 @@ export function LoginPage() {
                 onClick={() => {
                   setMode('login');
                   setError('');
+                  setSuccessMsg('');
                 }}
                 className={`flex-1 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   mode === 'login'
@@ -185,6 +140,7 @@ export function LoginPage() {
                 onClick={() => {
                   setMode('register');
                   setError('');
+                  setSuccessMsg('');
                 }}
                 className={`flex-1 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   mode === 'register'
@@ -192,25 +148,32 @@ export function LoginPage() {
                     : 'text-[#4D4D4D] hover:text-[#1A1A1A]'
                 }`}
               >
-                Criar conta (Cliente)
+                Solicitar Acesso
               </button>
             </div>
           )}
 
           <div>
             <h2 className="text-2xl font-extrabold text-[#1A1A1A]">
-              {mode === 'register' ? 'Criar Conta de Cliente' : 'Entrar na Plataforma'}
+              {mode === 'register' ? 'Solicitar Acesso' : 'Entrar na Plataforma'}
             </h2>
             <p className="text-sm text-[#4D4D4D] mt-1">
               {mode === 'register'
-                ? 'Use qualquer e-mail pessoal ou comercial (Gmail, Outlook, etc.).'
-                : 'Informe seu e-mail e senha ou use o acesso rápido de demonstração.'}
+                ? 'Preencha seus dados para solicitar acesso. Um administrador aprovará sua conta.'
+                : 'Informe seu e-mail e senha corporativa ou de parceiro.'}
             </p>
           </div>
 
           {error && (
             <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
               {error}
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#009C3B] shrink-0 mt-0.5" />
+              <span>{successMsg}</span>
             </div>
           )}
 
@@ -228,24 +191,44 @@ export function LoginPage() {
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="Seu nome"
+                      placeholder="Seu nome completo"
                       className="w-full pl-11 pr-4 py-3 rounded-full border border-[#E6E6E6] text-sm text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#009C3B] focus:border-[#009C3B]"
                     />
                   </div>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[#1A1A1A] uppercase tracking-wider mb-1.5">
-                    Empresa
+                    Empresa / Setor
                   </label>
                   <div className="relative">
                     <Building2 className="w-4 h-4 text-[#4D4D4D] absolute left-4 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
+                      required
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
-                      placeholder="Nome da sua empresa (opcional)"
+                      placeholder="Nome da empresa ou setor"
                       className="w-full pl-11 pr-4 py-3 rounded-full border border-[#E6E6E6] text-sm text-[#1A1A1A] focus:outline-none focus:ring-2 focus:ring-[#009C3B] focus:border-[#009C3B]"
                     />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#1A1A1A] uppercase tracking-wider mb-1.5">
+                    Perfil Solicitado
+                  </label>
+                  <div className="relative">
+                    <Briefcase className="w-4 h-4 text-[#4D4D4D] absolute left-4 top-1/2 -translate-y-1/2" />
+                    <select
+                      value={requestedRole}
+                      onChange={(e) => setRequestedRole(e.target.value as Role)}
+                      className="w-full pl-11 pr-4 py-3 rounded-full border border-[#E6E6E6] bg-white text-sm text-[#1A1A1A] font-semibold focus:outline-none focus:ring-2 focus:ring-[#009C3B] focus:border-[#009C3B]"
+                    >
+                      {REQUESTABLE_ROLES.map((r) => (
+                        <option key={r.value} value={r.value}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </>
@@ -292,7 +275,7 @@ export function LoginPage() {
             >
               {mode === 'register' ? (
                 <>
-                  {loading ? 'Criando conta...' : 'Criar Conta e Entrar'}
+                  {loading ? 'Enviando solicitação...' : 'Enviar Solicitação de Acesso'}
                   <UserPlus className="w-4 h-4" />
                 </>
               ) : (
@@ -303,31 +286,6 @@ export function LoginPage() {
               )}
             </button>
           </form>
-
-          {/* 1-Click Demo Role Login */}
-          <div className="pt-5 border-t border-[#E6E6E6] space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0E3801]">
-                <Layers className="w-3.5 h-3.5 text-[#009C3B]" /> Acesso Rápido Demo (1 clique)
-              </span>
-              <span className="text-[11px] text-[#4D4D4D] font-mono">senha: implas123</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleDemoLogin(acc.email)}
-                  className={`px-3.5 py-2.5 rounded-full border text-left transition-all cursor-pointer disabled:opacity-50 ${acc.badgeClass}`}
-                >
-                  <div className="text-xs font-extrabold leading-tight">{acc.label}</div>
-                  <div className="text-[10px] opacity-80 truncate">{acc.sublabel}</div>
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     </div>
