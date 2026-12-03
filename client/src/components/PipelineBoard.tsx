@@ -2,13 +2,15 @@ import { useState } from 'react';
 import type { Order } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { formatBRL, formatDateTime } from '../api';
-import { ArrowRight, Clock, Palette, UserCheck, Factory, AlertTriangle } from 'lucide-react';
+import { ArrowRight, Clock, Palette, UserCheck, Factory, AlertTriangle, Trash2 } from 'lucide-react';
 import { getOrderSlaInfo } from '../utils/sla';
 
 interface PipelineBoardProps {
   orders: Order[];
   viewMode: 'kanban' | 'table';
   onSelectOrder: (order: Order) => void;
+  canDeleteOrder?: boolean;
+  onDeleteOrder?: (order: Order) => void;
 }
 
 const KANBAN_COLUMNS = [
@@ -109,7 +111,13 @@ function OrderCard({ order, onSelectOrder }: { order: Order; onSelectOrder: (o: 
   );
 }
 
-export function PipelineBoard({ orders, viewMode, onSelectOrder }: PipelineBoardProps) {
+export function PipelineBoard({
+  orders,
+  viewMode,
+  onSelectOrder,
+  canDeleteOrder = false,
+  onDeleteOrder,
+}: PipelineBoardProps) {
   const [mobileStageId, setMobileStageId] = useState(KANBAN_COLUMNS[0].id);
 
   if (viewMode === 'table') {
@@ -158,10 +166,26 @@ export function PipelineBoard({ orders, viewMode, onSelectOrder }: PipelineBoard
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <StatusBadge status={order.status} />
-                    <span className="text-xs font-semibold text-emerald-700 dark:text-[#99F90C] inline-flex items-center gap-1 shrink-0">
-                      {order.quote_value_brl ? formatBRL(order.quote_value_brl) : `${order.quantity.toLocaleString('pt-BR')} kg`}
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-semibold text-emerald-700 dark:text-[#99F90C] inline-flex items-center gap-1">
+                        {order.quote_value_brl ? formatBRL(order.quote_value_brl) : `${order.quantity.toLocaleString('pt-BR')} kg`}
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </span>
+                      {canDeleteOrder && onDeleteOrder && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteOrder(order);
+                          }}
+                          title="Apagar pedido"
+                          aria-label="Apagar pedido"
+                          className="p-1.5 rounded-full border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </button>
               );
@@ -246,12 +270,28 @@ export function PipelineBoard({ orders, viewMode, onSelectOrder }: PipelineBoard
                       {formatDateTime(order.updated_at)}
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <button
-                        type="button"
-                        className="min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-[#99F90C] hover:text-emerald-800"
-                      >
-                        Abrir <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          className="min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-[#99F90C] hover:text-emerald-800"
+                        >
+                          Abrir <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                        {canDeleteOrder && onDeleteOrder && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteOrder(order);
+                            }}
+                            title="Apagar pedido"
+                            aria-label="Apagar pedido"
+                            className="p-2 rounded-full border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                   );

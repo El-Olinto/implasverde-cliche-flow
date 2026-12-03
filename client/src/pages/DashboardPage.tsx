@@ -334,7 +334,7 @@ export function DashboardPage() {
       <header className="w-full bg-white dark:bg-[#0F2414] border-b border-[#E6E6E6] dark:border-[#1D3B24] sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 min-w-0">
           <div className="min-w-0 flex-1 md:flex-initial overflow-hidden">
-            <ImplasverdeLogo variant="dark" size="sm" />
+            <ImplasverdeLogo variant="dark" size="sm" iconOnlyOnMobile />
           </div>
 
           {/* Mobile (< md) compact action bar */}
@@ -765,6 +765,24 @@ export function DashboardPage() {
                 </span>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setRoleFilter(roleFilter === 'CANCELADO' ? 'ALL' : 'CANCELADO')}
+              className={`min-h-[40px] sm:min-h-0 shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer border ${
+                roleFilter === 'CANCELADO'
+                  ? 'bg-slate-700 text-white border-slate-700'
+                  : 'bg-[#F5F5F5] dark:bg-[#08140B] text-[#4D4D4D] dark:text-[#9DB8A3] border-transparent hover:bg-[#E6E6E6] dark:hover:bg-[#132D19]'
+              }`}
+              title="Visualizar pedidos cancelados (ex.: testes) para controle ou exclusão"
+            >
+              Cancelados
+              {(counts?.byOwnerRole?.CANCELADO ?? 0) > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-slate-200 dark:bg-[#1D3B24] text-slate-700 dark:text-[#F2F7F3] text-[10px] font-extrabold leading-none">
+                  {counts?.byOwnerRole?.CANCELADO}
+                </span>
+              )}
+            </button>
           </div>
 
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto">
@@ -831,6 +849,18 @@ export function DashboardPage() {
           orders={displayedOrders}
           viewMode={viewMode}
           onSelectOrder={(o: Order) => setSelectedOrderId(o.id)}
+          canDeleteOrder={role === 'COMERCIAL' || role === 'DESIGN' || role === 'GESTOR' || role === 'DEV'}
+          onDeleteOrder={async (o: Order) => {
+            if (!window.confirm(`Apagar permanentemente o pedido ${o.code || o.id} (${o.client_name})?`)) {
+              return;
+            }
+            try {
+              await api.deleteOrder(o.id);
+              await loadOrders();
+            } catch (err: any) {
+              setOrdersError(err?.message || 'Erro ao apagar pedido.');
+            }
+          }}
         />
       </main>
 

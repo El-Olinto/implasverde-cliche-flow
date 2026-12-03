@@ -199,6 +199,8 @@ export interface ChatMessage {
 }
 
 export interface OrderChatThread {
+  thread_key?: string;
+  pinned?: boolean;
   order_id: string;
   code: string;
   cliche_code: string;
@@ -209,6 +211,8 @@ export interface OrderChatThread {
 }
 
 export interface DirectChatThread {
+  thread_key?: string;
+  pinned?: boolean;
   peer: User;
   last_message: ChatMessage | null;
   unread_count: number;

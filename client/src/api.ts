@@ -127,14 +127,20 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  listOrders: (params?: { status?: string; search?: string; role?: string }) => {
+  listOrders: (params?: { status?: string; search?: string; role?: string; includeCancelled?: boolean }) => {
     const qs = new URLSearchParams();
     if (params?.status) qs.set('status', params.status);
     if (params?.search) qs.set('search', params.search);
     if (params?.role) qs.set('role', params.role);
+    if (params?.includeCancelled) qs.set('includeCancelled', 'true');
     const q = qs.toString();
     return request<OrdersListResponse>(`/api/orders${q ? `?${q}` : ''}`);
   },
+
+  deleteOrder: (id: string) =>
+    request<{ ok: boolean; deletedId: string }>(`/api/orders/${id}`, {
+      method: 'DELETE',
+    }),
 
   createOrder: (payload: Partial<Order>) =>
     request<{ order: Order }>('/api/orders', {
@@ -229,6 +235,21 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  pinChatThread: (payload: { orderId?: string; peerId?: string; pinned: boolean }) =>
+    request<{ ok: boolean; pinned_threads: string[] }>('/api/chat/threads/pin', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteChatMessages: (params: { orderId?: string; peerId?: string }) => {
+    const qs = new URLSearchParams();
+    if (params.orderId) qs.set('orderId', params.orderId);
+    if (params.peerId) qs.set('peerId', params.peerId);
+    return request<{ ok: boolean; deletedCount: number }>(`/api/chat/messages?${qs.toString()}`, {
+      method: 'DELETE',
+    });
+  },
 
   getEmailNotifications: () => request<{ emails: EmailLog[] }>('/api/notifications/emails'),
 

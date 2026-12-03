@@ -2,12 +2,14 @@ interface ImplasverdeLogoProps {
   variant?: 'light' | 'dark';
   size?: 'sm' | 'md' | 'lg';
   layout?: 'horizontal' | 'stacked';
+  iconOnlyOnMobile?: boolean;
 }
 
 export function ImplasverdeLogo({
   variant = 'dark',
   size = 'md',
   layout = 'horizontal',
+  iconOnlyOnMobile = false,
 }: ImplasverdeLogoProps) {
   const isLight = variant === 'light';
   const isStacked = layout === 'stacked';
@@ -59,7 +61,7 @@ export function ImplasverdeLogo({
         />
       </svg>
 
-      <div className="inline-flex flex-col leading-none">
+      <div className={`${iconOnlyOnMobile ? 'hidden sm:inline-flex' : 'inline-flex'} flex-col leading-none`}>
         <div
           className={`${titleSize} font-extrabold italic tracking-tight lowercase leading-[0.9] ${titleColor}`}
         >

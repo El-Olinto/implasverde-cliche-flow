@@ -7,6 +7,9 @@ import {
   User as UserIcon,
   MailCheck,
   ChevronLeft,
+  Pin,
+  PinOff,
+  Trash2,
 } from 'lucide-react';
 import { api, formatDateTime, getStoredToken } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -161,6 +164,27 @@ export function ChatDrawer({
   const activePeer = directThreads.find((t) => t.peer.id === selectedPeerId);
   const hasSelection = Boolean(selectedOrderId || selectedPeerId);
 
+  async function handleTogglePin(params: { orderId?: string; peerId?: string; pinned: boolean }) {
+    try {
+      await api.pinChatThread(params);
+      await loadThreads();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao fixar conversa.');
+    }
+  }
+
+  async function handleDeleteConversation(params: { orderId?: string; peerId?: string }) {
+    if (!window.confirm('Apagar todas as mensagens desta conversa?')) return;
+    try {
+      await api.deleteChatMessages(params);
+      setMessages([]);
+      setNotice('Conversa apagada.');
+      await loadThreads();
+    } catch (err: any) {
+      setError(err.message || 'Erro ao apagar conversa.');
+    }
+  }
+
   const orderUnreadTotal = orderThreads.reduce((a, b) => a + b.unread_count, 0);
   const directUnreadTotal = directThreads.reduce((a, b) => a + b.unread_count, 0);
 
@@ -270,7 +294,8 @@ export function ChatDrawer({
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-extrabold text-[#0E3801] dark:text-[#99F90C]">
+                          <span className="text-xs font-extrabold text-[#0E3801] dark:text-[#99F90C] inline-flex items-center gap-1">
+                            {t.pinned && <Pin className="w-3 h-3 text-[#009C3B] dark:text-[#99F90C]" />}
                             {t.code || 'Sem código'}
                           </span>
                           {t.unread_count > 0 && (
@@ -312,7 +337,8 @@ export function ChatDrawer({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] truncate">
+                        <span className="text-xs font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] truncate inline-flex items-center gap-1">
+                          {t.pinned && <Pin className="w-3 h-3 text-[#009C3B] dark:text-[#99F90C] shrink-0" />}
                           {t.peer.name}
                         </span>
                         {t.unread_count > 0 && (
@@ -366,7 +392,7 @@ export function ChatDrawer({
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="text-sm font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] truncate">
                       {activeOrder
                         ? `${activeOrder.code || 'Sem código'} — ${activeOrder.client_name}`
@@ -381,6 +407,41 @@ export function ChatDrawer({
                         ? `${activePeer.peer.role} • ${activePeer.peer.email}`
                         : ''}
                     </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleTogglePin({
+                          orderId: activeOrder?.order_id,
+                          peerId: activePeer?.peer.id,
+                          pinned: !(activeOrder?.pinned || activePeer?.pinned),
+                        })
+                      }
+                      title={activeOrder?.pinned || activePeer?.pinned ? 'Desafixar conversa' : 'Fixar conversa'}
+                      aria-label={activeOrder?.pinned || activePeer?.pinned ? 'Desafixar conversa' : 'Fixar conversa'}
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[#4D4D4D] dark:text-[#9DB8A3] hover:text-[#009C3B] dark:hover:text-[#99F90C] cursor-pointer"
+                    >
+                      {activeOrder?.pinned || activePeer?.pinned ? (
+                        <PinOff className="w-4 h-4" />
+                      ) : (
+                        <Pin className="w-4 h-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleDeleteConversation({
+                          orderId: activeOrder?.order_id,
+                          peerId: activePeer?.peer.id,
+                        })
+                      }
+                      title="Apagar conversa"
+                      aria-label="Apagar conversa"
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
 

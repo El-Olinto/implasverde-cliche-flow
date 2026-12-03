@@ -881,10 +881,10 @@ app.get('/api/orders', requireAuth, (req, res) => {
 
   if (status && status !== 'ALL') {
     filtered = filtered.filter((o) => o.status === status);
-  }
-
-  if (role && role !== 'ALL') {
+  } else if (role && role !== 'ALL') {
     filtered = filtered.filter((o) => STATUS_META[o.status]?.ownerRole === role);
+  } else if (req.query.includeCancelled !== 'true') {
+    filtered = filtered.filter((o) => o.status !== STATUSES.CANCELADO);
   }
 
   if (search) {
@@ -901,7 +901,7 @@ app.get('/api/orders', requireAuth, (req, res) => {
   }
 
   const counts = {
-    total: visibleOrders.length,
+    total: visibleOrders.filter((o) => o.status !== STATUSES.CANCELADO).length,
     byStatus: {},
     byOwnerRole: {
       COMERCIAL: 0,
@@ -1052,6 +1052,30 @@ app.get('/api/orders/:id', requireAuth, (req, res) => {
     validTransitions,
     statusMeta: STATUS_META,
   });
+});
+
+app.delete('/api/orders/:id', requireAuth, (req, res) => {
+  const db = readDb();
+  const idx = db.orders.findIndex((o) => o.id === req.params.id);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Pedido não encontrado.' });
+  }
+  const order = db.orders[idx];
+  const isInternal = [ROLES.COMERCIAL, ROLES.DESIGN, ROLES.GESTOR, ROLES.DEV].includes(req.user.role);
+  const isClientOwnCancelled =
+    req.user.role === ROLES.CLIENTE &&
+    canUserViewOrder(req.user, order) &&
+    order.status === STATUSES.CANCELADO;
+
+  if (!isInternal && !isClientOwnCancelled) {
+    return res.status(403).json({ error: 'Seu perfil não possui permissão para excluir este pedido.' });
+  }
+
+  db.orders.splice(idx, 1);
+  db.events = (db.events || []).filter((e) => e.order_id !== order.id);
+  db.chat_messages = (db.chat_messages || []).filter((m) => m.order_id !== order.id);
+  writeDb(db);
+  res.json({ ok: true, deletedId: order.id });
 });
 
 const ALLOWED_QUOTE_MIMES = {
@@ -1763,51 +1787,125 @@ function getDirectThreadKey(userIdA, userIdB) {
 app.get('/api/chat/threads', requireAuth, (req, res) => {
   const db = readDb();
   const messages = db.chat_messages || [];
+  const currentUser = db.users.find((u) => u.id === req.user.id);
+  const pinnedSet = new Set(Array.isArray(currentUser?.pinned_threads) ? currentUser.pinned_threads : []);
 
   const visibleOrders = db.orders
     .filter((o) => canUserViewOrder(req.user, o))
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
 
-  const orderThreads = visibleOrders.map((o) => {
-    const key = `order:${o.id}`;
-    const threadMsgs = messages
-      .filter((m) => m.thread_key === key)
-      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-    const unread = threadMsgs.filter(
-      (m) => m.sender_id !== req.user.id && !(m.read_by || []).includes(req.user.id)
-    ).length;
-    return {
-      order_id: o.id,
-      code: o.code,
-      cliche_code: o.cliche_code || '',
-      client_name: o.client_name,
-      status: o.status,
-      last_message: threadMsgs[threadMsgs.length - 1] || null,
-      unread_count: unread,
-    };
-  });
+  const orderThreads = visibleOrders
+    .map((o) => {
+      const key = `order:${o.id}`;
+      const threadMsgs = messages
+        .filter((m) => m.thread_key === key)
+        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      const unread = threadMsgs.filter(
+        (m) => m.sender_id !== req.user.id && !(m.read_by || []).includes(req.user.id)
+      ).length;
+      return {
+        thread_key: key,
+        pinned: pinnedSet.has(key),
+        order_id: o.id,
+        code: o.code,
+        cliche_code: o.cliche_code || '',
+        client_name: o.client_name,
+        status: o.status,
+        last_message: threadMsgs[threadMsgs.length - 1] || null,
+        unread_count: unread,
+      };
+    })
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned));
 
   const directPeers = db.users.filter((u) => canUsersDirectChat(req.user, u));
-  const directThreads = directPeers.map((peer) => {
-    const key = getDirectThreadKey(req.user.id, peer.id);
-    const threadMsgs = messages
-      .filter((m) => m.thread_key === key)
-      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-    const unread = threadMsgs.filter(
-      (m) => m.sender_id !== req.user.id && !(m.read_by || []).includes(req.user.id)
-    ).length;
-    return {
-      peer: sanitizeUser(peer),
-      last_message: threadMsgs[threadMsgs.length - 1] || null,
-      unread_count: unread,
-    };
-  });
+  const directThreads = directPeers
+    .map((peer) => {
+      const key = getDirectThreadKey(req.user.id, peer.id);
+      const threadMsgs = messages
+        .filter((m) => m.thread_key === key)
+        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      const unread = threadMsgs.filter(
+        (m) => m.sender_id !== req.user.id && !(m.read_by || []).includes(req.user.id)
+      ).length;
+      return {
+        thread_key: key,
+        pinned: pinnedSet.has(key),
+        peer: sanitizeUser(peer),
+        last_message: threadMsgs[threadMsgs.length - 1] || null,
+        unread_count: unread,
+      };
+    })
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned));
 
   const totalUnread =
     orderThreads.reduce((acc, t) => acc + t.unread_count, 0) +
     directThreads.reduce((acc, t) => acc + t.unread_count, 0);
 
   res.json({ orderThreads, directThreads, totalUnread });
+});
+
+app.post('/api/chat/threads/pin', requireAuth, (req, res) => {
+  const { orderId, peerId, pinned } = req.body || {};
+  if (!orderId && !peerId) {
+    return res.status(400).json({ error: 'Informe orderId ou peerId.' });
+  }
+  const db = readDb();
+  const userIdx = db.users.findIndex((u) => u.id === req.user.id);
+  if (userIdx === -1) {
+    return res.status(404).json({ error: 'Usuário não encontrado.' });
+  }
+  let threadKey = '';
+  if (orderId) {
+    const order = db.orders.find((o) => o.id === String(orderId));
+    if (!order || !canUserViewOrder(req.user, order)) {
+      return res.status(403).json({ error: 'Acesso negado.' });
+    }
+    threadKey = `order:${order.id}`;
+  } else {
+    const peer = db.users.find((u) => u.id === String(peerId));
+    if (!peer || !canUsersDirectChat(req.user, peer)) {
+      return res.status(403).json({ error: 'Acesso negado.' });
+    }
+    threadKey = getDirectThreadKey(req.user.id, peer.id);
+  }
+
+  const current = Array.isArray(db.users[userIdx].pinned_threads)
+    ? db.users[userIdx].pinned_threads
+    : [];
+  const nextSet = new Set(current);
+  if (pinned) {
+    nextSet.add(threadKey);
+  } else {
+    nextSet.delete(threadKey);
+  }
+  db.users[userIdx].pinned_threads = Array.from(nextSet);
+  writeDb(db);
+  res.json({ ok: true, pinned_threads: db.users[userIdx].pinned_threads });
+});
+
+app.delete('/api/chat/messages', requireAuth, (req, res) => {
+  const { orderId, peerId } = req.query;
+  if (!orderId && !peerId) {
+    return res.status(400).json({ error: 'Informe orderId ou peerId.' });
+  }
+  const db = readDb();
+  let threadKey = '';
+  if (orderId) {
+    const order = db.orders.find((o) => o.id === String(orderId));
+    if (!order) return res.status(404).json({ error: 'Pedido não encontrado.' });
+    if (!canUserViewOrder(req.user, order)) return res.status(403).json({ error: 'Acesso negado.' });
+    threadKey = `order:${order.id}`;
+  } else {
+    const peer = db.users.find((u) => u.id === String(peerId));
+    if (!peer) return res.status(404).json({ error: 'Destinatário não encontrado.' });
+    if (!canUsersDirectChat(req.user, peer)) return res.status(403).json({ error: 'Acesso negado.' });
+    threadKey = getDirectThreadKey(req.user.id, peer.id);
+  }
+  const before = (db.chat_messages || []).length;
+  db.chat_messages = (db.chat_messages || []).filter((m) => m.thread_key !== threadKey);
+  const deletedCount = before - db.chat_messages.length;
+  writeDb(db);
+  res.json({ ok: true, deletedCount });
 });
 
 app.get('/api/chat/messages', requireAuth, (req, res) => {
