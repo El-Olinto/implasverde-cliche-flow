@@ -315,46 +315,47 @@ export function DevControlPanelModal({
   const pendingUsers = users.filter((u) => u.approval_status === 'PENDENTE');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E3801]/60 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col border border-[#E6E6E6] overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E3801]/60 dark:bg-black/75 backdrop-blur-xs p-0 sm:p-4">
+      <div className="bg-white dark:bg-[#0F2414] rounded-none sm:rounded-3xl shadow-2xl w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col border-0 sm:border border-[#E6E6E6] dark:border-[#1D3B24] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E6E6E6] bg-slate-900 text-white">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#99F90C] text-[#0E3801] flex items-center justify-center">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#E6E6E6] dark:border-[#1D3B24] bg-slate-900 dark:bg-[#08140B] text-white shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#99F90C] text-[#0E3801] flex items-center justify-center shrink-0">
               <Terminal className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-extrabold tracking-tight">Painel Dev — Super Admin</h2>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base sm:text-lg font-extrabold tracking-tight truncate">Painel Dev — Super Admin</h2>
                 <span className="px-2.5 py-0.5 rounded-full bg-[#99F90C] text-[#0E3801] text-[10px] font-extrabold uppercase tracking-wider">
                   DEV + DESIGN
                 </span>
               </div>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-slate-300 dark:text-[#9DB8A3] line-clamp-1">
                 Controle total de usuários, senhas, configurações do site, sessões e backup.
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-full text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-2 px-6 py-3 bg-[#F5F5F5] border-b border-[#E6E6E6]">
+        <div className="flex items-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-[#F5F5F5] dark:bg-[#08140B] border-b border-[#E6E6E6] dark:border-[#1D3B24] overflow-x-auto no-scrollbar sm:flex-wrap shrink-0">
           <button
             type="button"
             onClick={() => {
               setActiveTab('users');
               clearFeedback();
             }}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+            className={`min-h-[40px] shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               activeTab === 'users'
-                ? 'bg-[#009C3B] text-white shadow-xs'
-                : 'bg-white text-[#4D4D4D] border border-[#E6E6E6] hover:bg-slate-50'
+                ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white shadow-xs'
+                : 'bg-white dark:bg-[#0F2414] text-[#4D4D4D] dark:text-[#9DB8A3] border border-[#E6E6E6] dark:border-[#1D3B24] hover:bg-slate-50 dark:hover:bg-[#132D19]'
             }`}
           >
             <UsersIcon className="w-4 h-4" /> Usuários & Senhas
@@ -371,10 +372,10 @@ export function DevControlPanelModal({
               setActiveTab('settings');
               clearFeedback();
             }}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+            className={`min-h-[40px] shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               activeTab === 'settings'
-                ? 'bg-[#009C3B] text-white shadow-xs'
-                : 'bg-white text-[#4D4D4D] border border-[#E6E6E6] hover:bg-slate-50'
+                ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white shadow-xs'
+                : 'bg-white dark:bg-[#0F2414] text-[#4D4D4D] dark:text-[#9DB8A3] border border-[#E6E6E6] dark:border-[#1D3B24] hover:bg-slate-50 dark:hover:bg-[#132D19]'
             }`}
           >
             <Settings className="w-4 h-4" /> Configurações do Site
@@ -387,10 +388,10 @@ export function DevControlPanelModal({
               clearFeedback();
               loadOverview();
             }}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+            className={`min-h-[40px] shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
               activeTab === 'database'
-                ? 'bg-[#009C3B] text-white shadow-xs'
-                : 'bg-white text-[#4D4D4D] border border-[#E6E6E6] hover:bg-slate-50'
+                ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white shadow-xs'
+                : 'bg-white dark:bg-[#0F2414] text-[#4D4D4D] dark:text-[#9DB8A3] border border-[#E6E6E6] dark:border-[#1D3B24] hover:bg-slate-50 dark:hover:bg-[#132D19]'
             }`}
           >
             <Database className="w-4 h-4" /> Banco, Sessões & Backup
@@ -398,14 +399,14 @@ export function DevControlPanelModal({
         </div>
 
         {/* Body */}
-        <div className="p-6 overflow-y-auto space-y-5 flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto overflow-x-hidden space-y-5 flex-1">
           {error && (
-            <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold">
               {error}
             </div>
           )}
           {success && (
-            <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+            <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
               {success}
             </div>
           )}
@@ -843,21 +844,21 @@ export function DevControlPanelModal({
                     ].map((stat) => (
                       <div
                         key={stat.label}
-                        className="bg-[#F5F5F5] rounded-2xl p-3.5 border border-[#E6E6E6]"
+                        className="bg-[#F5F5F5] dark:bg-[#08140B] rounded-2xl p-3.5 border border-[#E6E6E6] dark:border-[#1D3B24]"
                       >
-                        <div className="text-[11px] font-semibold text-[#4D4D4D]">{stat.label}</div>
-                        <div className="text-lg font-extrabold text-[#1A1A1A] mt-0.5">{stat.value}</div>
+                        <div className="text-[11px] font-semibold text-[#4D4D4D] dark:text-[#9DB8A3]">{stat.label}</div>
+                        <div className="text-lg font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] mt-0.5">{stat.value}</div>
                       </div>
                     ))}
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                    <div className="bg-white rounded-2xl p-5 border border-[#E6E6E6] flex flex-col justify-between gap-4">
+                    <div className="bg-white dark:bg-[#08140B] rounded-2xl p-5 border border-[#E6E6E6] dark:border-[#1D3B24] flex flex-col justify-between gap-4">
                       <div>
-                        <h3 className="text-sm font-extrabold text-[#1A1A1A] flex items-center gap-2">
-                          <Download className="w-4 h-4 text-[#009C3B]" /> Backup Completo (JSON)
+                        <h3 className="text-sm font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] flex items-center gap-2">
+                          <Download className="w-4 h-4 text-[#009C3B] dark:text-[#99F90C]" /> Backup Completo (JSON)
                         </h3>
-                        <p className="text-xs text-[#4D4D4D] mt-1">
+                        <p className="text-xs text-[#4D4D4D] dark:text-[#9DB8A3] mt-1">
                           Baixe um snapshot completo do banco de dados (`db.json`) contendo pedidos,
                           usuários, eventos, mensagens e configurações.
                         </p>
@@ -866,19 +867,19 @@ export function DevControlPanelModal({
                         type="button"
                         disabled={downloadingBackup}
                         onClick={handleDownloadBackup}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                        className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
                       >
                         <Download className="w-4 h-4" />
                         {downloadingBackup ? 'Gerando Backup...' : 'Baixar Backup JSON'}
                       </button>
                     </div>
 
-                    <div className="bg-white rounded-2xl p-5 border border-rose-200 flex flex-col justify-between gap-4">
+                    <div className="bg-white dark:bg-[#08140B] rounded-2xl p-5 border border-rose-200 dark:border-rose-900 flex flex-col justify-between gap-4">
                       <div>
-                        <h3 className="text-sm font-extrabold text-rose-800 flex items-center gap-2">
-                          <ShieldAlert className="w-4 h-4 text-rose-600" /> Controle de Sessões
+                        <h3 className="text-sm font-extrabold text-rose-800 dark:text-rose-300 flex items-center gap-2">
+                          <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400" /> Controle de Sessões
                         </h3>
-                        <p className="text-xs text-[#4D4D4D] mt-1">
+                        <p className="text-xs text-[#4D4D4D] dark:text-[#9DB8A3] mt-1">
                           Encerra imediatamente todas as outras sessões autenticadas, mantendo apenas
                           a sua sessão atual conectada.
                         </p>
@@ -887,7 +888,7 @@ export function DevControlPanelModal({
                         type="button"
                         disabled={revokingSessions}
                         onClick={handleRevokeOtherSessions}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
+                        className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors disabled:opacity-60 cursor-pointer"
                       >
                         <ShieldAlert className="w-4 h-4" />
                         {revokingSessions ? 'Encerrando...' : 'Encerrar outras sessões'}

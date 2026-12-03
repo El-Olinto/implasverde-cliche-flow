@@ -1,0 +1,18 @@
+{
+  "name": "Implasverde Clichê Flow",
+  "short_name": "Clichê Flow",
+  "description": "Gestão integrada de artes, aprovações e clichês Implasverde.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08140B",
+  "theme_color": "#009C3B",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/api/assets/sample-art-1.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

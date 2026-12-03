@@ -28,6 +28,7 @@ export interface User {
   company_name: string;
   approval_status?: ApprovalStatus;
   active: boolean;
+  theme_preference?: 'light' | 'dark';
   created_at?: string;
 }
 

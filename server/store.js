@@ -21,6 +21,7 @@ function createSeedUsers() {
       company_name: 'Implasverde',
       approval_status: 'APROVADO',
       active: true,
+      theme_preference: 'light',
       created_at: now,
     },
   ];
@@ -73,6 +74,10 @@ function readDb() {
   for (const u of db.users) {
     if (u.approval_status === undefined) {
       u.approval_status = u.active ? 'APROVADO' : 'PENDENTE';
+      migrated = true;
+    }
+    if (u.theme_preference === undefined) {
+      u.theme_preference = 'light';
       migrated = true;
     }
   }

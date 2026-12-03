@@ -58,33 +58,34 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto border border-slate-200">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 sticky top-0 bg-white z-10">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 dark:bg-black/70 backdrop-blur-xs p-0 sm:p-4">
+      <div className="bg-white dark:bg-[#0F2414] rounded-none sm:rounded-2xl shadow-2xl w-full max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[92dvh] flex flex-col border-0 sm:border border-slate-200 dark:border-[#1D3B24] overflow-hidden">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-[#1D3B24] sticky top-0 bg-white dark:bg-[#0F2414] z-10 shrink-0">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Novo Pedido — Comercial</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-[#F2F7F3]">Novo Pedido — Comercial</h2>
+            <p className="text-xs text-slate-500 dark:text-[#9DB8A3]">
               Cadastre as especificações da sacola para iniciar o fluxo no Design.
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-slate-400 dark:text-[#9DB8A3] hover:text-slate-600 dark:hover:text-[#F2F7F3] hover:bg-slate-100 dark:hover:bg-[#132D19] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm">
               {error}
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 Nome do Cliente *
               </label>
               <input
@@ -92,24 +93,24 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
                 value={form.client_name}
                 onChange={(e) => setForm({ ...form, client_name: e.target.value })}
                 placeholder="Ex: Supermercado Bom Preço"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 Responsável Comercial
               </label>
               <input
                 value={form.commercial_owner}
                 onChange={(e) => setForm({ ...form, commercial_owner: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 E-mail do Cliente
               </label>
               <input
@@ -117,31 +118,31 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
                 value={form.client_email}
                 onChange={(e) => setForm({ ...form, client_email: e.target.value })}
                 placeholder="compras@cliente.com.br"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 WhatsApp do Cliente (com DDI/DDD)
               </label>
               <input
                 value={form.client_phone}
                 onChange={(e) => setForm({ ...form, client_phone: e.target.value })}
                 placeholder="5511999998888"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 Tipo de Sacola *
               </label>
               <select
                 value={form.bag_type}
                 onChange={(e) => setForm({ ...form, bag_type: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               >
                 {BAG_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -151,7 +152,7 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 Dimensão (Padrões Implasverde) *
               </label>
               <input
@@ -159,7 +160,7 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
                 list="dimension-presets"
                 value={form.dimensions}
                 onChange={(e) => setForm({ ...form, dimensions: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
               <datalist id="dimension-presets">
                 {DIMENSION_PRESETS.map((d) => (
@@ -171,29 +172,29 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 Material / Espessura *
               </label>
               <input
                 required
                 value={form.material}
                 onChange={(e) => setForm({ ...form, material: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 Cores de Impressão *
               </label>
               <input
                 required
                 value={form.print_colors}
                 onChange={(e) => setForm({ ...form, print_colors: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 Quantidade (un.)
               </label>
               <input
@@ -202,13 +203,13 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
                 step={500}
                 value={form.quantity}
                 onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
               Observações do Comercial / Briefing da Arte
             </label>
             <textarea
@@ -216,22 +217,22 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
               placeholder="Detalhes do logo, cores Pantone, prazo desejado pelo cliente..."
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
             />
           </div>
 
-          <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-[#1D3B24] sticky bottom-0 bg-white dark:bg-[#0F2414]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100"
+              className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-[#9DB8A3] hover:bg-slate-100 dark:hover:bg-[#132D19] cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] dark:hover:bg-[#009C3B] text-white disabled:opacity-50 cursor-pointer"
             >
               <PlusCircle className="w-4 h-4" />
               {loading ? 'Salvando...' : 'Criar Pedido'}

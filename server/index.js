@@ -1,4 +1,5 @@
 const express = require('express');
+const compression = require('compression');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
@@ -28,6 +29,7 @@ const { sendNotificationEmail, getSmtpConfig } = require('./mailer');
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+app.use(compression());
 app.use(cors());
 app.use(express.json({ limit: '25mb' }));
 
@@ -171,7 +173,7 @@ app.get('/api/assets/:name', (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '5.0.0', timestamp: new Date().toISOString() });
+  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '6.0.0', timestamp: new Date().toISOString() });
 });
 
 app.get('/api/settings/public', (req, res) => {
@@ -228,6 +230,21 @@ app.post('/api/auth/logout', requireAuth, (req, res) => {
 
 app.get('/api/auth/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
+});
+
+app.patch('/api/auth/preferences', requireAuth, (req, res) => {
+  const { theme_preference } = req.body || {};
+  if (theme_preference !== 'light' && theme_preference !== 'dark') {
+    return res.status(400).json({ error: 'theme_preference deve ser "light" ou "dark".' });
+  }
+  const db = readDb();
+  const user = db.users.find((u) => u.id === req.user.id);
+  if (!user) {
+    return res.status(404).json({ error: 'Usuário não encontrado.' });
+  }
+  user.theme_preference = theme_preference;
+  writeDb(db);
+  res.json({ ok: true, user: sanitizeUser(user) });
 });
 
 const PUBLIC_REQUEST_ROLES = [
@@ -1422,9 +1439,22 @@ app.get('/api/notifications/emails', requireAuth, (req, res) => {
 // Serve static Vite build if present
 const clientDist = path.join(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
-  app.use(express.static(clientDist));
+  const distAssets = path.join(clientDist, 'assets');
+  if (fs.existsSync(distAssets)) {
+    app.use('/assets', express.static(distAssets, { maxAge: '1y', immutable: true }));
+  }
+  app.use(
+    express.static(clientDist, {
+      setHeaders: (res, filePath) => {
+        if (path.basename(filePath) === 'index.html') {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    })
+  );
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(clientDist, 'index.html'));
   });
 }

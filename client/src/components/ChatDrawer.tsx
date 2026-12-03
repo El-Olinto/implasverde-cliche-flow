@@ -127,26 +127,27 @@ export function ChatDrawer({
   const directUnreadTotal = directThreads.reduce((a, b) => a + b.unread_count, 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#0E3801]/40 backdrop-blur-xs">
-      <div className="bg-white w-full max-w-3xl h-full shadow-2xl flex flex-col border-l border-[#E6E6E6]">
+    <div className="fixed inset-0 z-50 flex justify-end bg-[#0E3801]/40 dark:bg-black/70 backdrop-blur-xs">
+      <div className="bg-white dark:bg-[#0F2414] w-full max-w-3xl h-[100dvh] shadow-2xl flex flex-col border-l border-[#E6E6E6] dark:border-[#1D3B24] overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#E6E6E6] flex items-center justify-between bg-[#F5F5F5]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#009C3B] text-white flex items-center justify-center">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#E6E6E6] dark:border-[#1D3B24] flex items-center justify-between bg-[#F5F5F5] dark:bg-[#08140B] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#009C3B] dark:bg-[#00A63C] text-white flex items-center justify-center shrink-0">
               <MessageSquare className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-base font-extrabold text-[#1A1A1A]">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] truncate">
                 Chat Interno & Avisos por E-mail
               </h2>
-              <p className="text-xs text-[#4D4D4D]">
+              <p className="text-xs text-[#4D4D4D] dark:text-[#9DB8A3] line-clamp-1">
                 Comunicação por pedido ou direta com notificação automática por e-mail.
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-full text-[#4D4D4D] hover:bg-white cursor-pointer"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#4D4D4D] dark:text-[#F2F7F3] hover:bg-white dark:hover:bg-[#132D19] cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -158,18 +159,19 @@ export function ChatDrawer({
           <div
             className={`${
               hasSelection ? 'hidden sm:flex' : 'flex'
-            } w-full sm:w-72 border-r border-[#E6E6E6] flex-col bg-white`}
+            } w-full sm:w-72 border-r border-[#E6E6E6] dark:border-[#1D3B24] flex-col bg-white dark:bg-[#0F2414]`}
           >
-            <div className="p-2.5 border-b border-[#E6E6E6] flex gap-1.5 bg-[#F5F5F5]">
+            <div className="p-2.5 border-b border-[#E6E6E6] dark:border-[#1D3B24] flex gap-1.5 bg-[#F5F5F5] dark:bg-[#08140B]">
               <button
+                type="button"
                 onClick={() => {
                   setTab('ORDER');
                   setSelectedPeerId(null);
                 }}
-                className={`flex-1 py-2 px-2 rounded-full text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                className={`min-h-[40px] flex-1 py-2 px-2 rounded-full text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
                   tab === 'ORDER'
-                    ? 'bg-[#009C3B] text-white'
-                    : 'text-[#4D4D4D] hover:bg-white'
+                    ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white'
+                    : 'text-[#4D4D4D] dark:text-[#9DB8A3] hover:bg-white dark:hover:bg-[#132D19]'
                 }`}
               >
                 <Package className="w-3.5 h-3.5" />
@@ -181,14 +183,15 @@ export function ChatDrawer({
                 )}
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setTab('DIRECT');
                   setSelectedOrderId(null);
                 }}
-                className={`flex-1 py-2 px-2 rounded-full text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                className={`min-h-[40px] flex-1 py-2 px-2 rounded-full text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
                   tab === 'DIRECT'
-                    ? 'bg-[#009C3B] text-white'
-                    : 'text-[#4D4D4D] hover:bg-white'
+                    ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white'
+                    : 'text-[#4D4D4D] dark:text-[#9DB8A3] hover:bg-white dark:hover:bg-[#132D19]'
                 }`}
               >
                 <UserIcon className="w-3.5 h-3.5" />
@@ -201,14 +204,14 @@ export function ChatDrawer({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-[#E6E6E6]">
+            <div className="flex-1 overflow-y-auto divide-y divide-[#E6E6E6] dark:divide-[#1D3B24]">
               {loadingThreads ? (
-                <div className="p-6 text-center text-xs text-[#4D4D4D]">
+                <div className="p-6 text-center text-xs text-[#4D4D4D] dark:text-[#9DB8A3]">
                   Carregando conversas...
                 </div>
               ) : tab === 'ORDER' ? (
                 orderThreads.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-[#4D4D4D]">
+                  <div className="p-6 text-center text-xs text-[#4D4D4D] dark:text-[#9DB8A3]">
                     Nenhum pedido disponível.
                   </div>
                 ) : (
@@ -216,30 +219,31 @@ export function ChatDrawer({
                     const active = selectedOrderId === t.order_id;
                     return (
                       <button
+                        type="button"
                         key={t.order_id}
                         onClick={() => {
                           setSelectedPeerId(null);
                           setSelectedOrderId(t.order_id);
                           setNotice('');
                         }}
-                        className={`w-full text-left p-3.5 hover:bg-[#F5F5F5] transition-colors cursor-pointer ${
-                          active ? 'bg-emerald-50 border-l-4 border-[#009C3B]' : ''
+                        className={`w-full text-left p-3.5 hover:bg-[#F5F5F5] dark:hover:bg-[#132D19] transition-colors cursor-pointer ${
+                          active ? 'bg-emerald-50 dark:bg-[#132D19] border-l-4 border-[#009C3B] dark:border-[#99F90C]' : ''
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-extrabold text-[#0E3801]">
+                          <span className="text-xs font-extrabold text-[#0E3801] dark:text-[#99F90C]">
                             {t.code}
                           </span>
                           {t.unread_count > 0 && (
-                            <span className="px-2 py-0.5 rounded-full bg-[#009C3B] text-white text-[10px] font-extrabold">
+                            <span className="px-2 py-0.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-[10px] font-extrabold">
                               {t.unread_count}
                             </span>
                           )}
                         </div>
-                        <div className="text-xs font-semibold text-[#1A1A1A] truncate mt-0.5">
+                        <div className="text-xs font-semibold text-[#1A1A1A] dark:text-[#F2F7F3] truncate mt-0.5">
                           {t.client_name}
                         </div>
-                        <div className="text-[11px] text-[#4D4D4D] truncate mt-1">
+                        <div className="text-[11px] text-[#4D4D4D] dark:text-[#9DB8A3] truncate mt-1">
                           {t.last_message
                             ? `${t.last_message.sender_name}: ${t.last_message.text}`
                             : 'Nenhuma mensagem ainda'}
@@ -249,7 +253,7 @@ export function ChatDrawer({
                   })
                 )
               ) : directThreads.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[#4D4D4D]">
+                <div className="p-6 text-center text-xs text-[#4D4D4D] dark:text-[#9DB8A3]">
                   Nenhum contato disponível.
                 </div>
               ) : (
@@ -257,30 +261,31 @@ export function ChatDrawer({
                   const active = selectedPeerId === t.peer.id;
                   return (
                     <button
+                      type="button"
                       key={t.peer.id}
                       onClick={() => {
                         setSelectedOrderId(null);
                         setSelectedPeerId(t.peer.id);
                         setNotice('');
                       }}
-                      className={`w-full text-left p-3.5 hover:bg-[#F5F5F5] transition-colors cursor-pointer ${
-                        active ? 'bg-emerald-50 border-l-4 border-[#009C3B]' : ''
+                      className={`w-full text-left p-3.5 hover:bg-[#F5F5F5] dark:hover:bg-[#132D19] transition-colors cursor-pointer ${
+                        active ? 'bg-emerald-50 dark:bg-[#132D19] border-l-4 border-[#009C3B] dark:border-[#99F90C]' : ''
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-[#1A1A1A] truncate">
+                        <span className="text-xs font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] truncate">
                           {t.peer.name}
                         </span>
                         {t.unread_count > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#009C3B] text-white text-[10px] font-extrabold">
+                          <span className="px-2 py-0.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-[10px] font-extrabold">
                             {t.unread_count}
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#009C3B]">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#009C3B] dark:text-[#99F90C]">
                         {t.peer.role} • {t.peer.company_name}
                       </div>
-                      <div className="text-[11px] text-[#4D4D4D] truncate mt-1">
+                      <div className="text-[11px] text-[#4D4D4D] dark:text-[#9DB8A3] truncate mt-1">
                         {t.last_message
                           ? t.last_message.text
                           : 'Iniciar conversa direta'}
@@ -296,12 +301,12 @@ export function ChatDrawer({
           <div
             className={`${
               hasSelection ? 'flex' : 'hidden sm:flex'
-            } flex-1 flex-col bg-[#F5F5F5]/60`}
+            } flex-1 flex-col bg-[#F5F5F5]/60 dark:bg-[#08140B]`}
           >
             {!hasSelection ? (
-              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-[#4D4D4D]">
-                <MessageSquare className="w-10 h-10 text-[#009C3B]/40 mb-3" />
-                <div className="text-sm font-bold text-[#1A1A1A]">
+              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-[#4D4D4D] dark:text-[#9DB8A3]">
+                <MessageSquare className="w-10 h-10 text-[#009C3B]/40 dark:text-[#99F90C]/40 mb-3" />
+                <div className="text-sm font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">
                   Selecione uma conversa
                 </div>
                 <p className="text-xs max-w-xs mt-1">
@@ -311,25 +316,26 @@ export function ChatDrawer({
               </div>
             ) : (
               <>
-                <div className="px-4 py-3 bg-white border-b border-[#E6E6E6] flex items-center gap-2.5">
+                <div className="px-4 py-3 bg-white dark:bg-[#0F2414] border-b border-[#E6E6E6] dark:border-[#1D3B24] flex items-center gap-2.5 shrink-0">
                   <button
+                    type="button"
                     onClick={() => {
                       setSelectedOrderId(null);
                       setSelectedPeerId(null);
                     }}
-                    className="sm:hidden p-1.5 rounded-full hover:bg-[#F5F5F5]"
+                    className="sm:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full hover:bg-[#F5F5F5] dark:hover:bg-[#132D19] text-[#1A1A1A] dark:text-[#F2F7F3]"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                   <div className="min-w-0">
-                    <div className="text-sm font-extrabold text-[#1A1A1A] truncate">
+                    <div className="text-sm font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] truncate">
                       {activeOrder
                         ? `${activeOrder.code} — ${activeOrder.client_name}`
                         : activePeer
                         ? activePeer.peer.name
                         : ''}
                     </div>
-                    <div className="text-[11px] text-[#4D4D4D] truncate">
+                    <div className="text-[11px] text-[#4D4D4D] dark:text-[#9DB8A3] truncate">
                       {activeOrder
                         ? `Chat do Pedido • ${activeOrder.cliche_code || activeOrder.status}`
                         : activePeer
@@ -341,16 +347,16 @@ export function ChatDrawer({
 
                 <div className="flex-1 overflow-y-auto p-4 space-y-3">
                   {error && (
-                    <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                    <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold">
                       {error}
                     </div>
                   )}
                   {loadingMsgs ? (
-                    <div className="text-center text-xs text-[#4D4D4D] py-8">
+                    <div className="text-center text-xs text-[#4D4D4D] dark:text-[#9DB8A3] py-8">
                       Carregando mensagens...
                     </div>
                   ) : messages.length === 0 ? (
-                    <div className="text-center text-xs text-[#4D4D4D] py-8">
+                    <div className="text-center text-xs text-[#4D4D4D] dark:text-[#9DB8A3] py-8">
                       Nenhuma mensagem nesta conversa ainda. Envie a primeira abaixo!
                     </div>
                   ) : (
@@ -366,14 +372,14 @@ export function ChatDrawer({
                           <div
                             className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
                               isMe
-                                ? 'bg-[#009C3B] text-white rounded-br-xs'
-                                : 'bg-white text-[#1A1A1A] border border-[#E6E6E6] rounded-bl-xs'
+                                ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white rounded-br-xs'
+                                : 'bg-white dark:bg-[#0F2414] text-[#1A1A1A] dark:text-[#F2F7F3] border border-[#E6E6E6] dark:border-[#1D3B24] rounded-bl-xs'
                             }`}
                           >
                             {!isMe && (
-                              <div className="text-[10px] font-extrabold text-[#009C3B] mb-0.5">
+                              <div className="text-[10px] font-extrabold text-[#009C3B] dark:text-[#99F90C] mb-0.5">
                                 {m.sender_name}{' '}
-                                <span className="font-semibold text-[#4D4D4D]">
+                                <span className="font-semibold text-[#4D4D4D] dark:text-[#9DB8A3]">
                                   ({m.sender_role})
                                 </span>
                               </div>
@@ -383,7 +389,7 @@ export function ChatDrawer({
                             </div>
                             <div
                               className={`text-[10px] mt-1 ${
-                                isMe ? 'text-white/75 text-right' : 'text-[#4D4D4D]'
+                                isMe ? 'text-white/75 text-right' : 'text-[#4D4D4D] dark:text-[#9DB8A3]'
                               }`}
                             >
                               {formatDateTime(m.created_at)}
@@ -397,26 +403,26 @@ export function ChatDrawer({
                 </div>
 
                 {notice && (
-                  <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-emerald-50 border border-[#009C3B]/30 text-[#0E3801] text-[11px] font-semibold flex items-center gap-1.5">
-                    <MailCheck className="w-3.5 h-3.5 text-[#009C3B] shrink-0" />
+                  <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-[#0F2414] border border-[#009C3B]/30 dark:border-[#1D3B24] text-[#0E3801] dark:text-[#99F90C] text-[11px] font-semibold flex items-center gap-1.5">
+                    <MailCheck className="w-3.5 h-3.5 text-[#009C3B] dark:text-[#99F90C] shrink-0" />
                     <span className="truncate">{notice}</span>
                   </div>
                 )}
 
                 <form
                   onSubmit={handleSend}
-                  className="p-3 bg-white border-t border-[#E6E6E6] flex items-center gap-2"
+                  className="p-3 bg-white dark:bg-[#0F2414] border-t border-[#E6E6E6] dark:border-[#1D3B24] flex items-center gap-2 shrink-0"
                 >
                   <input
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder="Escreva uma mensagem..."
-                    className="flex-1 px-4 py-2.5 rounded-full border border-[#E6E6E6] text-xs focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                    className="flex-1 min-h-[44px] px-4 py-2.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
                   />
                   <button
                     type="submit"
                     disabled={sending || !text.trim()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] text-white text-xs font-bold disabled:opacity-50 cursor-pointer shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
                     Enviar

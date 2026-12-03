@@ -133,6 +133,34 @@ export function ArtworkInspectorModal({
     setIsPanning(false);
   }
 
+  function handleTouchStart(e: React.TouchEvent) {
+    if (pinMode) return;
+    if (e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    setIsPanning(true);
+    panStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      panX: pan.x,
+      panY: pan.y,
+    };
+  }
+
+  function handleTouchMove(e: React.TouchEvent) {
+    if (!isPanning || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - panStartRef.current.x;
+    const dy = touch.clientY - panStartRef.current.y;
+    setPan({
+      x: panStartRef.current.panX + dx,
+      y: panStartRef.current.panY + dy,
+    });
+  }
+
+  function handleTouchEnd() {
+    setIsPanning(false);
+  }
+
   function handleArtClick(e: React.MouseEvent) {
     if (!pinMode || !imgRef.current) return;
     e.stopPropagation();
@@ -237,9 +265,9 @@ export function ArtworkInspectorModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-950/95 text-slate-100 flex flex-col">
+    <div className="fixed inset-0 z-[60] h-[100dvh] bg-[#08140B]/95 text-[#F2F7F3] flex flex-col overflow-hidden">
       {/* Top Header */}
-      <div className="px-4 sm:px-6 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-3 sm:px-6 py-3 bg-[#0F2414] border-b border-[#1D3B24] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-3 flex-wrap">
           <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#009C3B] text-white">
             {order.code} • v{order.art_version}
@@ -263,7 +291,7 @@ export function ArtworkInspectorModal({
       </div>
 
       {/* Toolbar */}
-      <div className="px-4 sm:px-6 py-2.5 bg-slate-900/70 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-3 sm:px-6 py-2 bg-[#0F2414]/80 border-b border-[#1D3B24] flex items-center gap-3 overflow-x-auto no-scrollbar sm:flex-wrap sm:justify-between shrink-0">
         {/* Zoom controls */}
         <div className="flex items-center gap-1.5">
           <button
@@ -363,8 +391,11 @@ export function ArtworkInspectorModal({
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
           onMouseLeave={handleMouseUp}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
           className={`flex-1 relative overflow-hidden flex items-center justify-center select-none ${
-            pinMode ? 'cursor-crosshair' : isPanning ? 'cursor-grabbing' : 'cursor-grab'
+            pinMode ? 'cursor-crosshair' : isPanning ? 'cursor-grabbing touch-none' : 'cursor-grab touch-none'
           }`}
           style={bgStyle[bgMode]}
         >

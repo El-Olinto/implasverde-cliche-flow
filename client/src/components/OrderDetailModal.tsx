@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   X,
   Copy,
@@ -20,7 +20,10 @@ import { useAuth } from '../context/AuthContext';
 import type { ChatMessage, OrderDetailResponse, OrderStatus } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { BagArtPreview } from './BagArtPreview';
-import { ArtworkInspectorModal } from './ArtworkInspectorModal';
+
+const ArtworkInspectorModal = lazy(() =>
+  import('./ArtworkInspectorModal').then((m) => ({ default: m.ArtworkInspectorModal }))
+);
 
 interface OrderDetailModalProps {
   orderId: string;
@@ -231,54 +234,57 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
   const canTransition = (toStatus: OrderStatus) => validTransitions.some((t) => t.key === toStatus);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-3 sm:p-6">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[94vh] flex flex-col border border-slate-200 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 dark:bg-black/70 backdrop-blur-xs p-0 sm:p-6">
+      <div className="bg-white dark:bg-[#0F2414] rounded-none sm:rounded-2xl shadow-2xl w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[94dvh] flex flex-col border-0 sm:border border-slate-200 dark:border-[#1D3B24] overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-800">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 dark:border-[#1D3B24] flex items-center justify-between gap-3 bg-slate-50 dark:bg-[#08140B] shrink-0">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-[#0F2414] text-slate-800 dark:text-[#F2F7F3] border border-transparent dark:border-[#1D3B24]">
                 {order.code}
               </span>
               {order.cliche_code && (
-                <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">
+                <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-100 dark:bg-[#0F2414] text-emerald-800 dark:text-[#99F90C] font-semibold border border-transparent dark:border-[#1D3B24]">
                   {order.cliche_code}
                 </span>
               )}
               <StatusBadge status={order.status} />
             </div>
-            <h2 className="text-xl font-bold text-slate-900 mt-1">{order.client_name}</h2>
-            <p className="text-xs text-slate-500">Etiqueta de Clichê: {clicheLabel}</p>
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-[#F2F7F3] mt-1 truncate">{order.client_name}</h2>
+            <p className="text-xs text-slate-500 dark:text-[#9DB8A3]">Etiqueta de Clichê: {clicheLabel}</p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-slate-400 dark:text-[#9DB8A3] hover:text-slate-700 dark:hover:text-[#F2F7F3] hover:bg-slate-200/70 dark:hover:bg-[#132D19] shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="px-6 pt-2 border-b border-slate-200 bg-slate-50 flex gap-2">
+        <div className="px-4 sm:px-6 pt-2 border-b border-slate-200 dark:border-[#1D3B24] bg-slate-50 dark:bg-[#08140B] flex gap-2 shrink-0">
           <button
+            type="button"
             onClick={() => setActiveTab('details')}
-            className={`px-4 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+            className={`min-h-[40px] px-4 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'details'
-                ? 'border-[#009C3B] text-[#0E3801]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-[#009C3B] dark:border-[#99F90C] text-[#0E3801] dark:text-[#99F90C]'
+                : 'border-transparent text-slate-500 dark:text-[#9DB8A3] hover:text-slate-800 dark:hover:text-[#F2F7F3]'
             }`}
           >
             Detalhes & Fluxo
           </button>
           <button
+            type="button"
             onClick={() => {
               setActiveTab('chat');
               loadChat();
             }}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+            className={`min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
               activeTab === 'chat'
-                ? 'border-[#009C3B] text-[#0E3801]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-[#009C3B] dark:border-[#99F90C] text-[#0E3801] dark:text-[#99F90C]'
+                : 'border-transparent text-slate-500 dark:text-[#9DB8A3] hover:text-slate-800 dark:hover:text-[#F2F7F3]'
             }`}
           >
             <MessageSquare className="w-3.5 h-3.5" /> Chat do Pedido
@@ -286,22 +292,22 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-6">
           {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm">
               {error}
             </div>
           )}
 
           {activeTab === 'chat' ? (
-            <div className="flex flex-col h-[58vh] bg-[#F5F5F5]/70 rounded-2xl border border-[#E6E6E6] overflow-hidden">
+            <div className="flex flex-col h-[62dvh] sm:h-[58vh] bg-[#F5F5F5]/70 dark:bg-[#08140B] rounded-2xl border border-[#E6E6E6] dark:border-[#1D3B24] overflow-hidden">
               <div className="flex-1 overflow-y-auto p-4 space-y-3">
                 {chatLoading ? (
-                  <div className="text-center text-xs text-[#4D4D4D] py-8">
+                  <div className="text-center text-xs text-[#4D4D4D] dark:text-[#9DB8A3] py-8">
                     Carregando mensagens do pedido...
                   </div>
                 ) : chatMessages.length === 0 ? (
-                  <div className="text-center text-xs text-[#4D4D4D] py-8">
+                  <div className="text-center text-xs text-[#4D4D4D] dark:text-[#9DB8A3] py-8">
                     Nenhuma mensagem neste pedido ainda. Envie uma mensagem abaixo para notificar os envolvidos por e-mail!
                   </div>
                 ) : (
@@ -312,20 +318,20 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                         <div
                           className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
                             isMe
-                              ? 'bg-[#009C3B] text-white rounded-br-xs'
-                              : 'bg-white text-[#1A1A1A] border border-[#E6E6E6] rounded-bl-xs'
+                              ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white rounded-br-xs'
+                              : 'bg-white dark:bg-[#0F2414] text-[#1A1A1A] dark:text-[#F2F7F3] border border-[#E6E6E6] dark:border-[#1D3B24] rounded-bl-xs'
                           }`}
                         >
                           {!isMe && (
-                            <div className="text-[10px] font-extrabold text-[#009C3B] mb-0.5">
+                            <div className="text-[10px] font-extrabold text-[#009C3B] dark:text-[#99F90C] mb-0.5">
                               {m.sender_name}{' '}
-                              <span className="font-semibold text-[#4D4D4D]">({m.sender_role})</span>
+                              <span className="font-semibold text-[#4D4D4D] dark:text-[#9DB8A3]">({m.sender_role})</span>
                             </div>
                           )}
                           <div className="whitespace-pre-wrap leading-relaxed">{m.text}</div>
                           <div
                             className={`text-[10px] mt-1 ${
-                              isMe ? 'text-white/75 text-right' : 'text-[#4D4D4D]'
+                              isMe ? 'text-white/75 text-right' : 'text-[#4D4D4D] dark:text-[#9DB8A3]'
                             }`}
                           >
                             {formatDateTime(m.created_at)}
@@ -1060,18 +1066,20 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
         </div>
       </div>
 
-      {showInspector && (
-        <ArtworkInspectorModal
-          order={order}
-          onClose={() => setShowInspector(false)}
-          onAnnotationsUpdated={(annotations) => {
-            setDetail((prev) =>
-              prev ? { ...prev, order: { ...prev.order, art_annotations: annotations } } : prev
-            );
-            onUpdated();
-          }}
-        />
-      )}
+      <Suspense fallback={null}>
+        {showInspector && (
+          <ArtworkInspectorModal
+            order={order}
+            onClose={() => setShowInspector(false)}
+            onAnnotationsUpdated={(annotations) => {
+              setDetail((prev) =>
+                prev ? { ...prev, order: { ...prev.order, art_annotations: annotations } } : prev
+              );
+              onUpdated();
+            }}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

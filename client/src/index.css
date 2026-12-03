@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
@@ -18,9 +19,23 @@
     font-family: 'Montserrat', 'Segoe UI', system-ui, -apple-system, sans-serif;
     background-color: #F5F5F5;
     color: #1A1A1A;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  html.dark body {
+    background-color: #08140B;
+    color: #F2F7F3;
   }
 }
 
 .implas-gradient {
   background: linear-gradient(270deg, #009C3B 0%, #064C26 100%);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

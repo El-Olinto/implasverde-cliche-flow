@@ -43,7 +43,10 @@ function createSessionToken() {
 function sanitizeUser(user) {
   if (!user) return null;
   const { password_hash, ...safe } = user;
-  return safe;
+  return {
+    ...safe,
+    theme_preference: safe.theme_preference === 'dark' ? 'dark' : 'light',
+  };
 }
 
 function canUserViewOrder(user, order) {

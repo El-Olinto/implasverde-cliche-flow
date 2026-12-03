@@ -67,6 +67,12 @@ export const api = {
 
   me: () => request<{ user: User }>('/api/auth/me'),
 
+  updatePreferences: (payload: { theme_preference: 'light' | 'dark' }) =>
+    request<{ ok: boolean; user: User }>('/api/auth/preferences', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
   register: (payload: {
     name: string;
     email: string;
