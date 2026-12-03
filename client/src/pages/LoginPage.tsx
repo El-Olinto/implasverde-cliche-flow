@@ -69,9 +69,9 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F5F5] dark:bg-[#08140B] grid grid-cols-1 lg:grid-cols-12 transition-colors">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#F5F5F5] dark:bg-[#08140B] grid grid-cols-1 lg:grid-cols-12 transition-colors">
       {/* Left Brand Panel */}
-      <div className="lg:col-span-6 implas-gradient text-white p-6 sm:p-12 lg:p-16 flex flex-col justify-between relative overflow-hidden">
+      <div className="order-2 lg:order-1 lg:col-span-6 implas-gradient text-white p-5 sm:p-12 lg:p-16 flex flex-col justify-between relative overflow-hidden">
         <div className="relative z-10 space-y-8 sm:space-y-10">
           <ImplasverdeLogo variant="light" size="lg" layout="stacked" />
 
@@ -118,7 +118,7 @@ export function LoginPage() {
       </div>
 
       {/* Right Login Card */}
-      <div className="lg:col-span-6 flex items-center justify-center p-4 sm:p-10 lg:p-14 relative">
+      <div className="order-1 lg:order-2 lg:col-span-6 flex items-center justify-center p-4 pt-16 sm:p-10 lg:p-14 relative">
         <button
           type="button"
           onClick={toggleTheme}

@@ -115,7 +115,62 @@ export function PipelineBoard({ orders, viewMode, onSelectOrder }: PipelineBoard
   if (viewMode === 'table') {
     return (
       <div className="bg-white dark:bg-[#0F2414] rounded-2xl border border-slate-200 dark:border-[#1D3B24] shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile (< md) card list */}
+        <div className="md:hidden divide-y divide-slate-100 dark:divide-[#1D3B24]">
+          {orders.length === 0 ? (
+            <div className="py-10 px-4 text-center text-sm text-slate-400 dark:text-[#9DB8A3]">
+              Nenhum pedido encontrado com os filtros atuais.
+            </div>
+          ) : (
+            orders.map((order) => {
+              const sla = getOrderSlaInfo(order);
+              return (
+                <button
+                  key={order.id}
+                  type="button"
+                  onClick={() => onSelectOrder(order)}
+                  className="w-full text-left p-4 hover:bg-slate-50/80 dark:hover:bg-[#132D19] transition-colors space-y-2 cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                      <span className="text-xs font-bold text-slate-900 dark:text-[#F2F7F3]">
+                        {order.code || 'Aguardando código'}
+                      </span>
+                      {order.cliche_code && (
+                        <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-[#08140B] text-emerald-700 dark:text-[#99F90C]">
+                          {order.cliche_code}
+                        </span>
+                      )}
+                    </div>
+                    {sla.isDelayed && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 shrink-0">
+                        <AlertTriangle className="w-3 h-3" /> {sla.badgeLabel}
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <div className="font-bold text-sm text-slate-900 dark:text-[#F2F7F3]">
+                      {order.client_name}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-[#9DB8A3]">
+                      {order.bag_type} • {order.dimensions}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <StatusBadge status={order.status} />
+                    <span className="text-xs font-semibold text-emerald-700 dark:text-[#99F90C] inline-flex items-center gap-1 shrink-0">
+                      {order.quote_value_brl ? formatBRL(order.quote_value_brl) : `${order.quantity.toLocaleString('pt-BR')} kg`}
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop (>= md) table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#08140B] border-b border-slate-200 dark:border-[#1D3B24] text-xs font-semibold text-slate-500 dark:text-[#9DB8A3] uppercase tracking-wider">

@@ -732,7 +732,172 @@ export function DevControlPanelModal({
                 </div>
               </form>
 
-              <div className="border border-[#E6E6E6] dark:border-[#1D3B24] rounded-2xl overflow-x-auto bg-white dark:bg-[#0F2414]">
+              {/* Mobile (< md) cards for users */}
+              <div className="md:hidden space-y-2.5">
+                {loadingUsers ? (
+                  <div className="py-8 text-center text-xs text-[#4D4D4D] dark:text-[#A7C4AE]">
+                    Carregando usuários...
+                  </div>
+                ) : (
+                  users.map((u) => {
+                    const isSelf = u.id === currentUser?.id;
+                    const isEditingPass = passwordTargetId === u.id;
+                    const isEditingEmail = emailTargetId === u.id;
+                    const isPassVisible = Boolean(visiblePasswords[u.id]);
+
+                    return (
+                      <div
+                        key={u.id}
+                        className="p-3.5 rounded-2xl border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] space-y-2.5 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-bold text-[#1A1A1A] dark:text-[#F2F7F3] truncate">
+                              {u.name} {isSelf && <span className="text-[10px] text-[#009C3B] dark:text-[#99F90C]">(Você)</span>}
+                            </div>
+                            <div className="text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">{u.company_name}</div>
+                          </div>
+                          <select
+                            value={u.role}
+                            onChange={(e) => handleRoleChange(u, e.target.value as Role)}
+                            className="px-2.5 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#142E19] text-[11px] font-bold text-[#0E3801] dark:text-[#F2F7F3] shrink-0"
+                          >
+                            {ALL_ROLES.map((r) => (
+                              <option key={r} value={r}>
+                                {r}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {isEditingEmail ? (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <input
+                              type="email"
+                              value={newEmailValue}
+                              onChange={(e) => setNewEmailValue(e.target.value)}
+                              className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-full border border-[#009C3B] dark:border-[#99F90C] bg-white dark:bg-[#08140B] text-[11px] text-[#1A1A1A] dark:text-[#F2F7F3]"
+                            />
+                            <button
+                              type="button"
+                              disabled={savingEmail}
+                              onClick={() => handleSaveEmail(u.id)}
+                              className="px-2.5 py-1 rounded-full bg-[#009C3B] text-white text-[11px] font-bold"
+                            >
+                              Salvar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEmailTargetId(null)}
+                              className="px-2 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[11px]"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5 text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE] break-all">
+                            <span>{u.email}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEmailTargetId(u.id);
+                                setNewEmailValue(u.email);
+                                clearFeedback();
+                              }}
+                              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-[#1a3a21] text-[#009C3B] dark:text-[#99F90C]"
+                              title="Alterar e-mail"
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 text-[11px]">
+                            <span className="text-[#4D4D4D] dark:text-[#A7C4AE]">Senha:</span>
+                            <span className="font-mono text-[#1A1A1A] dark:text-[#F2F7F3]">
+                              {isPassVisible ? u.password_plain || 'Não registrada' : '••••••••'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setVisiblePasswords((prev) => ({ ...prev, [u.id]: !prev[u.id] }))}
+                              className="p-1 rounded text-[#4D4D4D] dark:text-[#A7C4AE]"
+                            >
+                              {isPassVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+                          <span className="text-[11px] font-bold text-[#009C3B] dark:text-[#99F90C]">
+                            {u.active ? 'Ativo' : 'Inativo'}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#E6E6E6] dark:border-[#1D3B24]">
+                          {isEditingPass ? (
+                            <div className="flex items-center gap-1.5 w-full">
+                              <input
+                                type="password"
+                                placeholder="Nova senha"
+                                value={newPasswordValue}
+                                onChange={(e) => setNewPasswordValue(e.target.value)}
+                                className="flex-1 px-2.5 py-1.5 rounded-full border border-[#009C3B] bg-white dark:bg-[#08140B] text-[11px]"
+                              />
+                              <button
+                                type="button"
+                                disabled={savingPassword}
+                                onClick={() => handleSavePassword(u.id)}
+                                className="px-3 py-1 rounded-full bg-[#009C3B] text-white text-[11px] font-bold"
+                              >
+                                Salvar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPasswordTargetId(null)}
+                                className="px-2.5 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[11px]"
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPasswordTargetId(u.id);
+                                  setNewPasswordValue('');
+                                  clearFeedback();
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[11px] font-bold"
+                              >
+                                <KeyRound className="w-3 h-3 text-[#009C3B] dark:text-[#99F90C]" /> Trocar Senha
+                              </button>
+                              {!isSelf && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleActive(u)}
+                                    className="px-2.5 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[11px] font-bold"
+                                  >
+                                    {u.active ? 'Desativar' : 'Reativar'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteUser(u)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-rose-200 dark:border-rose-800 text-[11px] font-bold text-rose-700 dark:text-rose-300"
+                                  >
+                                    <Trash2 className="w-3 h-3" /> Excluir
+                                  </button>
+                                </>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="hidden md:block border border-[#E6E6E6] dark:border-[#1D3B24] rounded-2xl overflow-x-auto bg-white dark:bg-[#0F2414]">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-[#F5F5F5] dark:bg-[#08140B] border-b border-[#E6E6E6] dark:border-[#1D3B24] text-[#4D4D4D] dark:text-[#A7C4AE] uppercase tracking-wider font-bold">

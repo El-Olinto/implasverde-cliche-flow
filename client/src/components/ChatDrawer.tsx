@@ -185,6 +185,7 @@ export function ChatDrawer({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Fechar"
             className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#4D4D4D] dark:text-[#F2F7F3] hover:bg-white dark:hover:bg-[#132D19] cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />

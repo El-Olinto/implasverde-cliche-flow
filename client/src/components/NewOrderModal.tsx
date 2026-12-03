@@ -77,13 +77,15 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
           <button
             type="button"
             onClick={onClose}
+            aria-label="Fechar"
             className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-slate-400 dark:text-[#9DB8A3] hover:text-slate-600 dark:hover:text-[#F2F7F3] hover:bg-slate-100 dark:hover:bg-[#132D19] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-4">
           {error && (
             <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm">
               {error}
@@ -231,7 +233,9 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
             />
           </div>
 
-          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-[#1D3B24] sticky bottom-0 bg-white dark:bg-[#0F2414]">
+          </div>
+
+          <div className="flex justify-end gap-3 px-4 sm:px-6 py-3.5 border-t border-slate-100 dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] shrink-0">
             <button
               type="button"
               onClick={onClose}

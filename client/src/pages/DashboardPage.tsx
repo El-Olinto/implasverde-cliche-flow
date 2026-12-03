@@ -329,31 +329,22 @@ export function DashboardPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#F5F5F5] dark:bg-[#08140B] flex flex-col transition-colors">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#F5F5F5] dark:bg-[#08140B] flex flex-col transition-colors">
       {/* Top Navbar */}
-      <header className="bg-white dark:bg-[#0F2414] border-b border-[#E6E6E6] dark:border-[#1D3B24] sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
-          <div className="shrink-0">
+      <header className="w-full bg-white dark:bg-[#0F2414] border-b border-[#E6E6E6] dark:border-[#1D3B24] sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0 flex-1 md:flex-initial overflow-hidden">
             <ImplasverdeLogo variant="dark" size="sm" />
           </div>
 
           {/* Mobile (< md) compact action bar */}
-          <div className="flex md:hidden items-center gap-1.5">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[#4D4D4D] dark:text-[#F2F7F3] hover:bg-[#F5F5F5] dark:hover:bg-[#132D19] cursor-pointer"
-              title={isDark ? 'Tema Claro' : 'Tema Escuro'}
-              aria-label="Alternar tema"
-            >
-              {isDark ? <Sun className="w-4 h-4 text-[#99F90C]" /> : <Moon className="w-4 h-4 text-[#009C3B]" />}
-            </button>
-
+          <div className="flex md:hidden items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setShowChatDrawer(true)}
-              className="relative min-h-[40px] inline-flex items-center gap-1 px-3 rounded-full border border-[#009C3B]/40 dark:border-[#1D3B24] bg-emerald-50/70 dark:bg-[#08140B] text-[#0E3801] dark:text-[#F2F7F3] text-xs font-bold cursor-pointer"
+              className="relative min-h-[38px] min-w-[38px] inline-flex items-center justify-center gap-1 px-2.5 rounded-full border border-[#009C3B]/40 dark:border-[#1D3B24] bg-emerald-50/70 dark:bg-[#08140B] text-[#0E3801] dark:text-[#F2F7F3] text-xs font-bold cursor-pointer"
               title="Abrir Chat Interno"
+              aria-label="Abrir Chat Interno"
             >
               <MessageSquare className="w-4 h-4 text-[#009C3B] dark:text-[#99F90C]" />
               {unreadChatCount > 0 && (
@@ -367,7 +358,7 @@ export function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setShowNewModal(true)}
-                className="min-h-[40px] inline-flex items-center gap-1 px-3 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] text-white text-xs font-bold cursor-pointer"
+                className="min-h-[38px] inline-flex items-center gap-1 px-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] text-white text-xs font-bold cursor-pointer"
                 title={role === 'CLIENTE' ? 'Solicitar Novo Pedido' : 'Novo Pedido'}
               >
                 <Plus className="w-4 h-4" />
@@ -381,7 +372,7 @@ export function DashboardPage() {
                 onClick={() => setShowProfileModal(true)}
                 aria-label="Abrir perfil do usuário"
                 title={`${user.name} (${ROLE_LABELS[user.role]}) — Abrir Perfil`}
-                className="relative w-10 h-10 rounded-full border-2 border-[#009C3B]/40 dark:border-[#1D3B24] bg-[#F5F5F5] dark:bg-[#08140B] flex items-center justify-center cursor-pointer shrink-0"
+                className="relative w-9 h-9 rounded-full border-2 border-[#009C3B]/40 dark:border-[#1D3B24] bg-[#F5F5F5] dark:bg-[#08140B] flex items-center justify-center cursor-pointer shrink-0"
               >
                 {user.avatar_url ? (
                   <img
@@ -401,7 +392,7 @@ export function DashboardPage() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[#4D4D4D] dark:text-[#F2F7F3] hover:bg-[#F5F5F5] dark:hover:bg-[#132D19] cursor-pointer"
+              className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[#4D4D4D] dark:text-[#F2F7F3] hover:bg-[#F5F5F5] dark:hover:bg-[#132D19] cursor-pointer"
               aria-label="Abrir menu"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -605,8 +596,17 @@ export function DashboardPage() {
 
               <button
                 type="button"
+                onClick={toggleTheme}
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-[#1A1A1A] dark:text-[#F2F7F3] text-xs font-bold cursor-pointer"
+              >
+                {isDark ? <Sun className="w-4 h-4 text-[#99F90C]" /> : <Moon className="w-4 h-4 text-[#009C3B]" />}
+                {isDark ? 'Tema Claro' : 'Tema Escuro'}
+              </button>
+
+              <button
+                type="button"
                 onClick={logout}
-                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-white dark:bg-[#0F2414] border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-xs font-bold cursor-pointer col-span-2"
+                className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-white dark:bg-[#0F2414] border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-xs font-bold cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 Sair da conta
@@ -657,9 +657,9 @@ export function DashboardPage() {
         {/* KPI Summary Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
           <div className="bg-white dark:bg-[#0F2414] rounded-2xl p-3.5 sm:p-4 border border-[#E6E6E6] dark:border-[#1D3B24] shadow-xs">
-            <div className="flex items-center justify-between text-[#4D4D4D] dark:text-[#9DB8A3] text-xs font-semibold">
-              <span>{role === 'CLIENTE' ? 'Meus Pedidos' : 'Total de Pedidos'}</span>
-              <Layers className="w-4 h-4 text-[#009C3B] dark:text-[#99F90C]" />
+            <div className="flex items-center justify-between gap-2 text-[#4D4D4D] dark:text-[#9DB8A3] text-xs font-semibold">
+              <span className="leading-tight">{role === 'CLIENTE' ? 'Meus Pedidos' : 'Total de Pedidos'}</span>
+              <Layers className="w-4 h-4 shrink-0 text-[#009C3B] dark:text-[#99F90C]" />
             </div>
             <div className="text-2xl font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] mt-1">
               {counts?.total ?? '—'}
@@ -668,9 +668,9 @@ export function DashboardPage() {
 
           {role !== 'CLICHERIA' && (
             <div className="bg-white dark:bg-[#0F2414] rounded-2xl p-3.5 sm:p-4 border border-[#E6E6E6] dark:border-[#1D3B24] shadow-xs">
-              <div className="flex items-center justify-between text-blue-600 dark:text-blue-400 text-xs font-semibold">
-                <span>Com o Design</span>
-                <Palette className="w-4 h-4" />
+              <div className="flex items-center justify-between gap-2 text-blue-600 dark:text-blue-400 text-xs font-semibold">
+                <span className="leading-tight">Com o Design</span>
+                <Palette className="w-4 h-4 shrink-0" />
               </div>
               <div className="text-2xl font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] mt-1">
                 {counts?.byOwnerRole?.DESIGN ?? 0}
@@ -679,9 +679,9 @@ export function DashboardPage() {
           )}
 
           <div className="bg-white dark:bg-[#0F2414] rounded-2xl p-3.5 sm:p-4 border border-[#E6E6E6] dark:border-[#1D3B24] shadow-xs">
-            <div className="flex items-center justify-between text-amber-600 dark:text-amber-400 text-xs font-semibold">
-              <span>{role === 'CLIENTE' ? 'Aguardando Você' : 'Aguardando Cliente'}</span>
-              <UserCheck className="w-4 h-4" />
+            <div className="flex items-center justify-between gap-2 text-amber-600 dark:text-amber-400 text-xs font-semibold">
+              <span className="leading-tight">{role === 'CLIENTE' ? 'Aguardando Você' : 'Aguardando Cliente'}</span>
+              <UserCheck className="w-4 h-4 shrink-0" />
             </div>
             <div className="text-2xl font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] mt-1">
               {counts?.byOwnerRole?.CLIENTE ?? 0}
@@ -689,9 +689,9 @@ export function DashboardPage() {
           </div>
 
           <div className="bg-white dark:bg-[#0F2414] rounded-2xl p-3.5 sm:p-4 border border-[#E6E6E6] dark:border-[#1D3B24] shadow-xs">
-            <div className="flex items-center justify-between text-purple-600 dark:text-purple-400 text-xs font-semibold">
-              <span>{role === 'CLICHERIA' ? 'Sua Fila (Clicheria)' : 'Com a Clicheria'}</span>
-              <Factory className="w-4 h-4" />
+            <div className="flex items-center justify-between gap-2 text-purple-600 dark:text-purple-400 text-xs font-semibold">
+              <span className="leading-tight">{role === 'CLICHERIA' ? 'Sua Fila (Clicheria)' : 'Com a Clicheria'}</span>
+              <Factory className="w-4 h-4 shrink-0" />
             </div>
             <div className="text-2xl font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] mt-1">
               {counts?.byOwnerRole?.CLICHERIA ?? 0}

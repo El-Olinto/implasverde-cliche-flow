@@ -10,7 +10,9 @@
       "approval_status": "APROVADO",
       "active": true,
       "created_at": "2026-12-03T14:08:57.411Z",
-      "theme_preference": "light"
+      "theme_preference": "light",
+      "avatar_url": null,
+      "password_plain": "implas123"
     }
   ],
   "sessions": [],
@@ -22,6 +24,16 @@
     "site_name": "Implasverde ClichÃª Flow",
     "announcement_banner": "",
     "allow_client_registration": true,
-    "smtp_from_name": "Implasverde ClichÃª Flow"
-  }
+    "smtp_from_name": "Implasverde ClichÃª Flow",
+    "smtp": {
+      "host": "",
+      "port": 587,
+      "secure": false,
+      "user": "",
+      "pass": "",
+      "from_name": "Implasverde Clichê Flow",
+      "from_email": ""
+    }
+  },
+  "clicherias": []
 }
