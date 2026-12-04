@@ -77,7 +77,7 @@ export function LoginPage() {
 
           <div className="space-y-4 max-w-xl">
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#99F90C] text-[#0E3801] text-xs font-extrabold uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" /> Plataforma Clichê Flow v6
+              <Sparkles className="w-3.5 h-3.5" /> Implasverde | Fluxo de Artes
             </span>
             <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight">
               Gestão integrada de artes, aprovações e clichês em um só fluxo.

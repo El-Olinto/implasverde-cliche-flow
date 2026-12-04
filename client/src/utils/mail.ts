@@ -39,6 +39,16 @@ export function buildGmailUrl(to: string, subject: string, body: string): string
   );
 }
 
+export function buildOutlookWebUrl(to: string, subject: string, body: string): string {
+  const text = truncateBody(body, GMAIL_MAX_BODY).replace(/\n/g, '\r\n');
+  return (
+    'https://outlook.office.com/mail/deeplink/compose' +
+    `?to=${encodeURIComponent(normalizeRecipients(to))}` +
+    `&subject=${encodeURIComponent(subject || '')}` +
+    `&body=${encodeURIComponent(text)}`
+  );
+}
+
 function clickAnchor(href: string, newTab: boolean) {
   const a = document.createElement('a');
   a.href = href;
@@ -59,6 +69,10 @@ export function openMailClient(to: string, subject: string, body: string) {
 
 export function openGmail(to: string, subject: string, body: string) {
   clickAnchor(buildGmailUrl(to, subject, body), true);
+}
+
+export function openOutlookWeb(to: string, subject: string, body: string) {
+  clickAnchor(buildOutlookWebUrl(to, subject, body), true);
 }
 
 export async function copyToClipboard(text: string): Promise<boolean> {

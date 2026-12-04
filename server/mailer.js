@@ -21,7 +21,7 @@ function resolveSmtpRaw(settingsOverride) {
   const user = String(s.user || process.env.SMTP_USER || '').trim();
   const pass = String(s.pass || process.env.SMTP_PASS || '');
   const from_name = String(
-    s.from_name || dbSettings.smtp_from_name || 'Implasverde Clichê Flow'
+    s.from_name || dbSettings.smtp_from_name || 'Implasverde | Fluxo de Artes'
   ).trim();
   const from_email = String(s.from_email || process.env.SMTP_FROM || user || '').trim();
 
@@ -68,7 +68,7 @@ function getHttpsEmailConfig(raw) {
       webhook_url: raw.https_webhook_url,
       secret: raw.https_secret,
       from: raw.from_email || raw.user || 'fabricioguilherme445@gmail.com',
-      from_name: raw.from_name || 'Implasverde Clichê Flow',
+      from_name: raw.from_name || 'Implasverde | Fluxo de Artes',
       hostLabel: 'HTTPS (Google Apps Script)',
     };
   }
@@ -78,7 +78,7 @@ function getHttpsEmailConfig(raw) {
       provider: 'resend',
       api_key: raw.https_api_key,
       from: raw.from_email || raw.user || 'onboarding@resend.dev',
-      from_name: raw.from_name || 'Implasverde Clichê Flow',
+      from_name: raw.from_name || 'Implasverde | Fluxo de Artes',
       hostLabel: 'HTTPS (Resend API)',
     };
   }
@@ -88,7 +88,7 @@ function getHttpsEmailConfig(raw) {
       provider: 'brevo',
       api_key: raw.https_api_key,
       from: raw.from_email || raw.user,
-      from_name: raw.from_name || 'Implasverde Clichê Flow',
+      from_name: raw.from_name || 'Implasverde | Fluxo de Artes',
       hostLabel: 'HTTPS (Brevo API)',
     };
   }
@@ -99,7 +99,7 @@ function getHttpsEmailConfig(raw) {
       webhook_url: raw.https_webhook_url,
       secret: raw.https_secret,
       from: raw.from_email || raw.user || 'fabricioguilherme445@gmail.com',
-      from_name: raw.from_name || 'Implasverde Clichê Flow',
+      from_name: raw.from_name || 'Implasverde | Fluxo de Artes',
       hostLabel: 'HTTPS (Webhook)',
     };
   }
@@ -127,7 +127,7 @@ function getSmtpConfig(settingsOverride) {
     secure: Boolean(raw.secure),
     auth: { user: raw.user, pass: raw.pass },
     from: raw.from_email || raw.user,
-    from_name: raw.from_name || 'Implasverde Clichê Flow',
+    from_name: raw.from_name || 'Implasverde | Fluxo de Artes',
   };
 }
 
@@ -150,10 +150,10 @@ function sanitizeSettingsForClient(settings) {
   const raw = resolveSmtpRaw(s);
   const activeCfg = getSmtpConfig(s);
   return {
-    site_name: s.site_name || 'Implasverde Clichê Flow',
+    site_name: s.site_name || 'Implasverde | Fluxo de Artes',
     announcement_banner: s.announcement_banner || '',
     allow_client_registration: s.allow_client_registration !== false,
-    smtp_from_name: s.smtp_from_name || raw.from_name || 'Implasverde Clichê Flow',
+    smtp_from_name: s.smtp_from_name || raw.from_name || 'Implasverde | Fluxo de Artes',
     smtp: {
       host: raw.host,
       port: raw.port || 587,
@@ -199,7 +199,7 @@ function serializeAttachmentsForHttps(attachments) {
   return list;
 }
 
-async function sendViaHttps(cfg, { to, toName, subject, text, html, attachments, senderName }) {
+async function sendViaHttps(cfg, { to, toName, subject, text, html, attachments, senderName, replyTo }) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 20000);
 
@@ -213,6 +213,7 @@ async function sendViaHttps(cfg, { to, toName, subject, text, html, attachments,
         text,
         html: html || undefined,
         from_name: senderName,
+        reply_to: replyTo || undefined,
         attachments: serializeAttachmentsForHttps(attachments),
       };
       const res = await fetch(cfg.webhook_url, {
@@ -249,6 +250,7 @@ async function sendViaHttps(cfg, { to, toName, subject, text, html, attachments,
         body: JSON.stringify({
           from: `"${senderName}" <${cfg.from}>`,
           to: [to],
+          reply_to: replyTo || undefined,
           subject,
           text,
           html: html || undefined,
@@ -281,6 +283,7 @@ async function sendViaHttps(cfg, { to, toName, subject, text, html, attachments,
         body: JSON.stringify({
           sender: { name: senderName, email: cfg.from },
           to: [{ email: to, name: toName || to }],
+          replyTo: replyTo ? { email: replyTo } : undefined,
           subject,
           textContent: text,
           htmlContent: html || undefined,
@@ -312,6 +315,7 @@ async function sendNotificationEmail({
   orderCode = null,
   triggeredBy = null,
   fromName = null,
+  replyTo = null,
   settingsOverride = null,
 }) {
   const now = new Date().toISOString();
@@ -340,7 +344,8 @@ async function sendNotificationEmail({
     return logEntry;
   }
 
-  const senderName = String(fromName || smtp.from_name || 'Implasverde Clichê Flow').replace(/"/g, '');
+  const senderName = String(fromName || smtp.from_name || 'Implasverde | Fluxo de Artes').replace(/"/g, '');
+  const cleanReplyTo = String(replyTo || '').trim() || undefined;
 
   try {
     if (smtp.mode !== 'smtp') {
@@ -352,6 +357,7 @@ async function sendNotificationEmail({
         html,
         attachments,
         senderName,
+        replyTo: cleanReplyTo,
       });
       logEntry.status = 'enviado_smtp';
       console.log(`[Mailer ${smtp.host}] E-mail enviado para ${logEntry.to}`);
@@ -369,6 +375,7 @@ async function sendNotificationEmail({
       await transporter.sendMail({
         from: `"${senderName}" <${smtp.from}>`,
         to: logEntry.to,
+        replyTo: cleanReplyTo,
         subject: logEntry.subject,
         text: logEntry.body,
         html: html || undefined,

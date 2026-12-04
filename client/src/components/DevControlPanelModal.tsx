@@ -81,10 +81,10 @@ export function DevControlPanelModal({
 
   // Tab 2: Site Settings & SMTP
   const [settingsForm, setSettingsForm] = useState<SiteSettings>({
-    site_name: 'Implasverde Clichê Flow',
+    site_name: 'Implasverde | Fluxo de Artes',
     announcement_banner: '',
     allow_client_registration: true,
-    smtp_from_name: 'Implasverde Clichê Flow',
+    smtp_from_name: 'Implasverde | Fluxo de Artes',
     smtp: {
       host: '',
       port: 587,
@@ -92,7 +92,7 @@ export function DevControlPanelModal({
       user: '',
       has_password: false,
       pass: '',
-      from_name: 'Implasverde Clichê Flow',
+      from_name: 'Implasverde | Fluxo de Artes',
       from_email: '',
     },
   });
@@ -154,7 +154,7 @@ export function DevControlPanelModal({
           user: res.settings.smtp?.user || '',
           has_password: Boolean(res.settings.smtp?.has_password),
           pass: '',
-          from_name: res.settings.smtp?.from_name || res.settings.smtp_from_name || 'Implasverde Clichê Flow',
+          from_name: res.settings.smtp?.from_name || res.settings.smtp_from_name || 'Implasverde | Fluxo de Artes',
           from_email: res.settings.smtp?.from_email || '',
           https_provider: res.settings.smtp?.https_provider || '',
           https_webhook_url: res.settings.smtp?.https_webhook_url || '',
@@ -382,7 +382,7 @@ export function DevControlPanelModal({
           user: res.settings.smtp?.user || '',
           has_password: Boolean(res.settings.smtp?.has_password),
           pass: '',
-          from_name: res.settings.smtp?.from_name || res.settings.smtp_from_name || 'Implasverde Clichê Flow',
+          from_name: res.settings.smtp?.from_name || res.settings.smtp_from_name || 'Implasverde | Fluxo de Artes',
           from_email: res.settings.smtp?.from_email || '',
           https_provider: res.settings.smtp?.https_provider || '',
           https_webhook_url: res.settings.smtp?.https_webhook_url || '',
@@ -1299,7 +1299,7 @@ export function DevControlPanelModal({
                           <button
                             type="button"
                             onClick={() => {
-                              const code = `function doPost(e) {\n  var d = JSON.parse(e.postData.contents);\n  GmailApp.sendEmail(d.to, d.subject, d.text || '', {\n    name: d.from_name || 'Implasverde Clichê Flow',\n    htmlBody: d.html || undefined\n  });\n  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);\n}`;
+                              const code = `function doPost(e) {\n  var d = JSON.parse(e.postData.contents);\n  GmailApp.sendEmail(d.to, d.subject, d.text || '', {\n    name: d.from_name || 'Implasverde | Fluxo de Artes',\n    replyTo: d.reply_to || undefined,\n    htmlBody: d.html || undefined\n  });\n  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);\n}`;
                               navigator.clipboard?.writeText(code);
                               setCopiedScript(true);
                               setTimeout(() => setCopiedScript(false), 2500);
@@ -1489,7 +1489,7 @@ export function DevControlPanelModal({
                               smtp: { ...(settingsForm.smtp as any), from_name: e.target.value },
                             })
                           }
-                          placeholder="Implasverde Clichê Flow"
+                          placeholder="Implasverde | Fluxo de Artes"
                           className="w-full px-3.5 py-2 rounded-full bg-[#F5F5F5] dark:bg-[#142E19] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                         />
                       </div>

@@ -21,19 +21,24 @@
   "chat_messages": [],
   "email_logs": [],
   "settings": {
-    "site_name": "Implasverde ClichÃª Flow",
+    "site_name": "Implasverde | Fluxo de Artes",
     "announcement_banner": "",
     "allow_client_registration": true,
-    "smtp_from_name": "Implasverde ClichÃª Flow",
+    "smtp_from_name": "Implasverde | Fluxo de Artes",
     "smtp": {
       "host": "",
       "port": 587,
       "secure": false,
       "user": "",
       "pass": "",
-      "from_name": "Implasverde Clichê Flow",
-      "from_email": ""
+      "from_name": "Implasverde | Fluxo de Artes",
+      "from_email": "",
+      "https_provider": "",
+      "https_webhook_url": "",
+      "https_api_key": "",
+      "https_secret": ""
     }
   },
-  "clicherias": []
+  "clicherias": [],
+  "clients": []
 }

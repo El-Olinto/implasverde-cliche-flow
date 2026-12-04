@@ -43,7 +43,7 @@ function createDefaultSmtpSettings() {
     secure: false,
     user: '',
     pass: '',
-    from_name: 'Implasverde Clichê Flow',
+    from_name: 'Implasverde | Fluxo de Artes',
     from_email: '',
     https_provider: '',
     https_webhook_url: '',
@@ -54,12 +54,18 @@ function createDefaultSmtpSettings() {
 
 function createDefaultSettings() {
   return {
-    site_name: 'Implasverde Clichê Flow',
+    site_name: 'Implasverde | Fluxo de Artes',
     announcement_banner: '',
     allow_client_registration: true,
-    smtp_from_name: 'Implasverde Clichê Flow',
+    smtp_from_name: 'Implasverde | Fluxo de Artes',
     smtp: createDefaultSmtpSettings(),
   };
+}
+
+function isLegacyOrMojibakeBrand(value) {
+  const s = String(value || '').trim();
+  if (!s) return false;
+  return s === 'Implasverde Clichê Flow' || /ClichÃª|Implasverde Clich/i.test(s);
 }
 
 function createSeedData() {
@@ -165,6 +171,18 @@ function migrateDbObject(db) {
           migrated = true;
         }
       }
+    }
+    if (isLegacyOrMojibakeBrand(db.settings.site_name)) {
+      db.settings.site_name = 'Implasverde | Fluxo de Artes';
+      migrated = true;
+    }
+    if (isLegacyOrMojibakeBrand(db.settings.smtp_from_name)) {
+      db.settings.smtp_from_name = 'Implasverde | Fluxo de Artes';
+      migrated = true;
+    }
+    if (isLegacyOrMojibakeBrand(db.settings.smtp.from_name)) {
+      db.settings.smtp.from_name = 'Implasverde | Fluxo de Artes';
+      migrated = true;
     }
   }
   if (!Array.isArray(db.clicherias)) {
@@ -314,8 +332,15 @@ async function initDb() {
     const hasState = existing && typeof existing === 'object' && Array.isArray(existing.users) && existing.users.length > 0;
     if (hasState) {
       const loaded = existing;
-      migrateDbObject(loaded);
+      const pgMigrated = migrateDbObject(loaded);
       memoryDb = loaded;
+      if (pgMigrated) {
+        await pgPool.query(
+          `INSERT INTO app_state (id, data, updated_at) VALUES ('main', $1::jsonb, NOW())
+           ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+          [JSON.stringify(loaded)]
+        );
+      }
       try {
         writeLocalFile(loaded);
       } catch (e) {

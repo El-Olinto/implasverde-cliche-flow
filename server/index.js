@@ -219,7 +219,7 @@ app.get('/api/settings/public', (req, res) => {
   const db = readDb();
   const s = db.settings || {};
   res.json({
-    site_name: s.site_name || 'Implasverde Clichê Flow',
+    site_name: s.site_name || 'Implasverde | Fluxo de Artes',
     announcement_banner: s.announcement_banner || '',
     allow_client_registration: s.allow_client_registration !== false,
   });
@@ -581,12 +581,12 @@ app.patch('/api/users/:id/approval', requireAuth, requireRole(ROLES.GESTOR, ROLE
 
   const emailSubject =
     decision === 'APROVADO'
-      ? '[Implasverde] Seu acesso ao Clichê Flow foi aprovado!'
+      ? '[Implasverde] Seu acesso ao Fluxo de Artes foi aprovado!'
       : '[Implasverde] Atualização sobre sua solicitação de acesso';
   const emailText =
     decision === 'APROVADO'
-      ? `Olá ${targetUser.name},\n\nSua solicitação de acesso ao Implasverde Clichê Flow foi APROVADA!\n\nPerfil atribuído: ${targetUser.role}\nE-mail de acesso: ${targetUser.email}\n\nVocê já pode fazer login na plataforma.`
-      : `Olá ${targetUser.name},\n\nSua solicitação de acesso ao Implasverde Clichê Flow não foi autorizada neste momento.\nCaso tenha dúvidas, entre em contato com a equipe Implasverde.`;
+      ? `Olá ${targetUser.name},\n\nSua solicitação de acesso ao Implasverde | Fluxo de Artes foi APROVADA!\n\nPerfil atribuído: ${targetUser.role}\nE-mail de acesso: ${targetUser.email}\n\nVocê já pode fazer login na plataforma.`
+      : `Olá ${targetUser.name},\n\nSua solicitação de acesso ao Implasverde | Fluxo de Artes não foi autorizada neste momento.\nCaso tenha dúvidas, entre em contato com a equipe Implasverde.`;
 
   const emailLog = await sendNotificationEmail({
     to: targetUser.email,
@@ -678,17 +678,17 @@ app.get('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) => 
 app.patch('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) => {
   const db = readDb();
   const current = db.settings || {
-    site_name: 'Implasverde Clichê Flow',
+    site_name: 'Implasverde | Fluxo de Artes',
     announcement_banner: '',
     allow_client_registration: true,
-    smtp_from_name: 'Implasverde Clichê Flow',
+    smtp_from_name: 'Implasverde | Fluxo de Artes',
     smtp: {
       host: '',
       port: 587,
       secure: false,
       user: '',
       pass: '',
-      from_name: 'Implasverde Clichê Flow',
+      from_name: 'Implasverde | Fluxo de Artes',
       from_email: '',
     },
   };
@@ -714,7 +714,7 @@ app.patch('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) =
       secure: false,
       user: '',
       pass: '',
-      from_name: current.smtp_from_name || 'Implasverde Clichê Flow',
+      from_name: current.smtp_from_name || 'Implasverde | Fluxo de Artes',
       from_email: '',
     };
     const nextSmtp = { ...prevSmtp };
@@ -741,7 +741,7 @@ app.patch('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) =
       nextSmtp.pass = '';
     }
     if (smtp.from_name !== undefined) {
-      nextSmtp.from_name = String(smtp.from_name || '').trim() || current.smtp_from_name || 'Implasverde Clichê Flow';
+      nextSmtp.from_name = String(smtp.from_name || '').trim() || current.smtp_from_name || 'Implasverde | Fluxo de Artes';
       current.smtp_from_name = nextSmtp.from_name;
     }
     if (smtp.from_email !== undefined) {
@@ -795,8 +795,8 @@ app.post('/api/dev/test-email', requireAuth, requireRole(ROLES.DEV), async (req,
   const logEntry = await sendNotificationEmail({
     to: recipient,
     toName: req.user.name,
-    subject: `[Teste SMTP] ${db.settings?.site_name || 'Implasverde Clichê Flow'}`,
-    text: `Olá ${req.user.name},\n\nEste é um e-mail de teste enviado pelo Painel Dev do ${db.settings?.site_name || 'Implasverde Clichê Flow'}.\nServidor SMTP: ${smtpCfg.host}:${smtpCfg.port} (TLS/SSL: ${smtpCfg.secure ? 'Sim' : 'Não'}).\nData/Hora: ${new Date().toLocaleString('pt-BR')}`,
+    subject: `[Teste SMTP] ${db.settings?.site_name || 'Implasverde | Fluxo de Artes'}`,
+    text: `Olá ${req.user.name},\n\nEste é um e-mail de teste enviado pelo Painel Dev do ${db.settings?.site_name || 'Implasverde | Fluxo de Artes'}.\nServidor SMTP: ${smtpCfg.host}:${smtpCfg.port} (TLS/SSL: ${smtpCfg.secure ? 'Sim' : 'Não'}).\nData/Hora: ${new Date().toLocaleString('pt-BR')}`,
     triggeredBy: req.user.id,
     settingsOverride: db.settings,
   });
@@ -1235,8 +1235,10 @@ function saveQuoteAttachment(orderId, attachmentInput) {
   };
 }
 
-async function notifyOrderTransition(db, order, toStatus, triggeredBy, baseUrl) {
-  const fromName = (db.settings && db.settings.smtp && db.settings.smtp.from_name) || db.settings?.smtp_from_name || 'Implasverde Clichê Flow';
+async function notifyOrderTransition(db, order, toStatus, triggeredBy, baseUrl, replyTo = null) {
+  const fromName = (db.settings && db.settings.smtp && db.settings.smtp.from_name) || db.settings?.smtp_from_name || 'Implasverde | Fluxo de Artes';
+  const actorUser = triggeredBy && Array.isArray(db.users) ? db.users.find((u) => u.id === triggeredBy) : null;
+  const resolvedReplyTo = String(replyTo || actorUser?.email || '').trim() || undefined;
   const clientPortalUrl = `${baseUrl}/aprovacao/${order.client_token}`;
   const supplierPortalUrl = `${baseUrl}/fornecedor/${order.supplier_token}`;
   const orderCodeLabel = order.code || 'Aguardando código';
@@ -1306,6 +1308,7 @@ async function notifyOrderTransition(db, order, toStatus, triggeredBy, baseUrl) 
     orderCode: order.code || orderCodeLabel,
     triggeredBy,
     fromName,
+    replyTo: resolvedReplyTo,
     settingsOverride: db.settings,
   });
   db.email_logs.push(logEntry);
@@ -1399,7 +1402,7 @@ app.patch('/api/orders/:id/transition', requireAuth, async (req, res) => {
 
   const baseUrl = getFrontendBaseUrl(req);
   try {
-    await notifyOrderTransition(db, result.updatedOrder, toStatus, req.user.id, baseUrl);
+    await notifyOrderTransition(db, result.updatedOrder, toStatus, req.user.id, baseUrl, req.user.email);
   } catch (notifyErr) {
     console.error('[Transition] Falha ao notificar por e-mail (transição já aplicada):', notifyErr && notifyErr.message);
   }
@@ -2214,6 +2217,7 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
       orderCode: order ? order.code : null,
       triggeredBy: req.user.id,
       fromName: db.settings?.smtp_from_name,
+      replyTo: req.user.email || undefined,
     });
     db.email_logs.push(log);
     emailLogs.push(log);

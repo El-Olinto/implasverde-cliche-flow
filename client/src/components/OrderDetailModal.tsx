@@ -23,7 +23,7 @@ import { useAuth } from '../context/AuthContext';
 import type { ChatMessage, ClicheriaCatalogItem, OrderDetailResponse, OrderStatus } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { BagArtPreview } from './BagArtPreview';
-import { copyToClipboard, openGmail, openMailClient } from '../utils/mail';
+import { copyToClipboard, openGmail, openMailClient, openOutlookWeb } from '../utils/mail';
 import { useVisualViewportHeight } from '../utils/useVisualViewport';
 
 const ArtworkInspectorModal = lazy(() =>
@@ -1358,6 +1358,13 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white cursor-pointer"
                         >
                           <ExternalLink className="w-3.5 h-3.5" /> Abrir no Gmail
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openOutlookWeb(draft.to, draft.subject, draft.body)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" /> Abrir no Outlook
                         </button>
                         <a
                           href={draft.whatsappUrl}
