@@ -1,3 +1,4 @@
+import { useVisualViewportHeight } from '../utils/useVisualViewport';
 import { useEffect, useRef, useState } from 'react';
 import {
   X,
@@ -46,6 +47,7 @@ export function ChatDrawer({
   initialOrderId,
 }: ChatDrawerProps) {
   const { user } = useAuth();
+  const vvHeight = useVisualViewportHeight();
   const [tab, setTab] = useState<'ORDER' | 'DIRECT'>('ORDER');
   const [orderThreads, setOrderThreads] = useState<OrderChatThread[]>([]);
   const [directThreads, setDirectThreads] = useState<DirectChatThread[]>([]);
@@ -204,10 +206,10 @@ export function ChatDrawer({
   const directUnreadTotal = directThreads.reduce((a, b) => a + b.unread_count, 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#0E3801]/40 dark:bg-black/70 backdrop-blur-xs">
-      <div className="bg-white dark:bg-[#0F2414] w-full max-w-3xl h-[100dvh] shadow-2xl flex flex-col border-l border-[#E6E6E6] dark:border-[#1D3B24] overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-start justify-end bg-[#0E3801]/40 dark:bg-black/70 backdrop-blur-xs overflow-hidden">
+      <div style={vvHeight ? { height: vvHeight } : undefined} className="bg-white dark:bg-[#0F2414] w-full max-w-3xl min-w-0 h-[100dvh] shadow-2xl flex flex-col border-l border-[#E6E6E6] dark:border-[#1D3B24] overflow-hidden">
         {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#E6E6E6] dark:border-[#1D3B24] flex items-center justify-between bg-[#F5F5F5] dark:bg-[#08140B] shrink-0">
+        <div className="px-4 sm:px-5 pt-[max(0.875rem,env(safe-area-inset-top))] sm:pt-4 pb-3.5 sm:pb-4 border-b border-[#E6E6E6] dark:border-[#1D3B24] flex items-center justify-between bg-[#F5F5F5] dark:bg-[#08140B] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-[#009C3B] dark:bg-[#00A63C] text-white flex items-center justify-center shrink-0">
               <MessageSquare className="w-5 h-5" />
@@ -232,12 +234,12 @@ export function ChatDrawer({
         </div>
 
         {/* Body */}
-        <div className="flex-1 flex overflow-hidden">
+        <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden">
           {/* Left thread list */}
           <div
             className={`${
               hasSelection ? 'hidden sm:flex' : 'flex'
-            } w-full sm:w-72 border-r border-[#E6E6E6] dark:border-[#1D3B24] flex-col bg-white dark:bg-[#0F2414]`}
+            } w-full sm:w-72 min-h-0 border-r border-[#E6E6E6] dark:border-[#1D3B24] flex-col bg-white dark:bg-[#0F2414]`}
           >
             <div className="p-2.5 border-b border-[#E6E6E6] dark:border-[#1D3B24] flex gap-1.5 bg-[#F5F5F5] dark:bg-[#08140B]">
               <button
@@ -390,7 +392,7 @@ export function ChatDrawer({
           <div
             className={`${
               hasSelection ? 'flex' : 'hidden sm:flex'
-            } flex-1 flex-col bg-[#F5F5F5]/60 dark:bg-[#08140B]`}
+            } flex-1 min-w-0 min-h-0 flex-col bg-[#F5F5F5]/60 dark:bg-[#08140B]`}
           >
             {!hasSelection ? (
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-[#4D4D4D] dark:text-[#9DB8A3]">
@@ -472,7 +474,7 @@ export function ChatDrawer({
                   </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain p-3 sm:p-4 space-y-3">
                   {error && (
                     <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold">
                       {error}
@@ -499,7 +501,7 @@ export function ChatDrawer({
                         >
                           {!isMe && <ChatAvatar name={m.sender_name} avatarUrl={msgAvatar} size="xs" />}
                           <div
-                            className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
+                            className={`max-w-[85%] sm:max-w-[78%] min-w-0 break-words [overflow-wrap:anywhere] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
                               isMe
                                 ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white rounded-br-xs'
                                 : 'bg-white dark:bg-[#0F2414] text-[#1A1A1A] dark:text-[#F2F7F3] border border-[#E6E6E6] dark:border-[#1D3B24] rounded-bl-xs'
@@ -540,13 +542,14 @@ export function ChatDrawer({
 
                 <form
                   onSubmit={handleSend}
-                  className="p-3 bg-white dark:bg-[#0F2414] border-t border-[#E6E6E6] dark:border-[#1D3B24] flex items-center gap-2 shrink-0"
+                  className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] bg-white dark:bg-[#0F2414] border-t border-[#E6E6E6] dark:border-[#1D3B24] flex items-center gap-2 shrink-0"
                 >
                   <input
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder="Escreva uma mensagem..."
-                    className="flex-1 min-h-[44px] px-4 py-2.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
+                    enterKeyHint="send"
+                    className="flex-1 min-w-0 min-h-[44px] px-4 py-2.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-base sm:text-xs text-[#1A1A1A] dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-[#009C3B]"
                   />
                   <button
                     type="submit"

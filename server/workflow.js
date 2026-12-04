@@ -228,6 +228,12 @@ function validateAndApplyTransition(order, payload) {
     if (!clicheriaName) {
       return { error: 'Informe o nome da clicheria para solicitar o orçamento.' };
     }
+    if (!clicheriaEmail) {
+      return { error: 'Informe o e-mail da clicheria para solicitar o orçamento.' };
+    }
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(clicheriaEmail)) {
+      return { error: 'E-mail da clicheria inválido. Use o formato nome@empresa.com.br.' };
+    }
     updates.clicheria_name = clicheriaName;
     if (clicheriaEmail) updates.clicheria_email = clicheriaEmail;
   }
@@ -285,9 +291,22 @@ function cleanPhone(phone) {
   return String(phone || '').replace(/\D/g, '');
 }
 
+const MAILTO_MAX_BODY = 1400;
+
 function buildMailto(to, subject, body) {
-  const params = new URLSearchParams({ subject, body });
-  return `mailto:${encodeURIComponent(to || '')}?${params.toString().replace(/\+/g, '%20')}`;
+  const normalized = String(body || '').replace(/\r\n|\r|\n/g, '\n');
+  let text = normalized;
+  if (text.length > MAILTO_MAX_BODY) {
+    text = text.slice(0, MAILTO_MAX_BODY).replace(/\s+\S*$/, '') + '\n\n[...] (texto completo disponível em "Copiar texto")';
+  }
+  const crlfBody = text.replace(/\n/g, '\r\n');
+  const addr = String(to || '')
+    .split(/[;,]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => encodeURIComponent(s).replace(/%40/g, '@'))
+    .join(',');
+  return `mailto:${addr}?subject=${encodeURIComponent(subject || '')}&body=${encodeURIComponent(crlfBody)}`;
 }
 
 function buildWhatsApp(phone, text) {

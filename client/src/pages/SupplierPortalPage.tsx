@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Factory, CheckCircle2, AlertTriangle, Send, PackageCheck, Upload, FileText } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Send, PackageCheck, Upload, FileText } from 'lucide-react';
 import { api, formatBRL, formatDateTime } from '../api';
 import type { Order, OrderEvent } from '../types';
 import { BagArtPreview } from '../components/BagArtPreview';
 import { StatusBadge } from '../components/StatusBadge';
+import { PortalShell } from '../components/PortalShell';
 
 export function SupplierPortalPage() {
   const { token } = useParams<{ token: string }>();
@@ -91,7 +92,7 @@ export function SupplierPortalPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-slate-500">
+      <div className="min-h-screen bg-[#F5F5F5] dark:bg-[#08140B] flex items-center justify-center p-6 text-[#4D4D4D] dark:text-[#9DB8A3]">
         Carregando portal da clicheria...
       </div>
     );
@@ -99,11 +100,11 @@ export function SupplierPortalPage() {
 
   if (error && !order) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="bg-white rounded-2xl border border-rose-200 p-8 max-w-md text-center space-y-2">
+      <div className="min-h-screen bg-[#F5F5F5] dark:bg-[#08140B] flex items-center justify-center p-6">
+        <div className="bg-white dark:bg-[#0F2414] rounded-2xl border border-rose-200 dark:border-rose-800 p-8 max-w-md text-center space-y-2">
           <AlertTriangle className="w-10 h-10 text-rose-500 mx-auto" />
-          <h1 className="text-lg font-bold text-slate-900">Link não encontrado</h1>
-          <p className="text-sm text-slate-600">{error}</p>
+          <h1 className="text-lg font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">Link não encontrado</h1>
+          <p className="text-sm text-[#4D4D4D] dark:text-[#C8DACD]">{error}</p>
         </div>
       </div>
     );
@@ -115,74 +116,60 @@ export function SupplierPortalPage() {
   const isInProduction = order.status === 'EM_PRODUCAO_CLICHE';
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center">
-              <Factory className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-base font-extrabold text-slate-900">
-                Implasverde — Portal da Clicheria
-              </h1>
-              <p className="text-xs text-slate-500">
-                Pedido {order.code || 'Aguardando código'} {order.cliche_code ? `(${order.cliche_code})` : ''} • Cliente:{' '}
-                {order.client_name}
-              </p>
-            </div>
-          </div>
-          <StatusBadge status={order.status} />
-        </div>
+    <PortalShell
+      title="Portal da Clicheria"
+      subtitle={<>Pedido {order.code || 'Aguardando código'}{order.cliche_code ? ` (${order.cliche_code})` : ''} • Cliente: {order.client_name}</>}
+      badge={<StatusBadge status={order.status} />}
+    >
 
         {doneMessage && (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl p-4 flex items-center gap-3 text-sm font-medium">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          <div className="bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[#0E3801] dark:text-[#99F90C] rounded-2xl p-4 flex items-center gap-3 text-sm font-medium">
+            <CheckCircle2 className="w-5 h-5 text-[#009C3B] dark:text-[#99F90C] shrink-0" />
             {doneMessage}
           </div>
         )}
 
         {error && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-4 text-sm">
+          <div className="bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 rounded-2xl p-4 text-sm">
             {error}
           </div>
         )}
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-6">
+        <div className="bg-white dark:bg-[#0F2414] rounded-2xl border border-[#E6E6E6] dark:border-[#1D3B24] p-6 shadow-xs space-y-6">
           <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#4D4D4D] dark:text-[#9DB8A3] mb-3">
               Especificações Técnicas para Clichê
             </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-[#F5F5F5] dark:bg-[#08140B] p-4 rounded-2xl border border-[#E6E6E6] dark:border-[#1D3B24]">
               <div>
-                <span className="text-slate-400 block">Tipo de Sacola</span>
-                <span className="font-semibold text-slate-800">{order.bag_type}</span>
+                <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Tipo de Sacola</span>
+                <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">{order.bag_type}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">Dimensões</span>
-                <span className="font-semibold text-slate-800">{order.dimensions}</span>
+                <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Dimensões</span>
+                <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">{order.dimensions}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">Material</span>
-                <span className="font-semibold text-slate-800">{order.material}</span>
+                <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Material</span>
+                <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">{order.material}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">Cores</span>
-                <span className="font-semibold text-slate-800">{order.print_colors}</span>
+                <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Cores</span>
+                <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">{order.print_colors}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">Arte Aprovada</span>
-                <span className="font-semibold text-slate-800">Versão v{order.art_version}</span>
+                <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Arte Aprovada</span>
+                <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">Versão v{order.art_version}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">Peso</span>
-                <span className="font-semibold text-slate-800">
+                <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Peso</span>
+                <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">
                   {Number(order.quantity).toLocaleString('pt-BR')} kg
                 </span>
               </div>
               {order.cliche_code && (
                 <div>
-                  <span className="text-slate-400 block">Código Clichê</span>
+                  <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Código Clichê</span>
                   <span className="font-mono font-bold text-emerald-700">{order.cliche_code}</span>
                 </div>
               )}
@@ -198,22 +185,22 @@ export function SupplierPortalPage() {
           />
 
           {isWaitingQuote && (
-            <form onSubmit={handleSubmitQuote} className="border-t border-slate-200 pt-5 space-y-4">
-              <h3 className="text-base font-bold text-slate-900">Enviar Orçamento do Clichê</h3>
+            <form onSubmit={handleSubmitQuote} className="border-t border-[#E6E6E6] dark:border-[#1D3B24] pt-5 space-y-4">
+              <h3 className="text-base font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">Enviar Orçamento do Clichê</h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-[#4D4D4D] dark:text-[#C8DACD] mb-1">
                     Responsável / Clicheria
                   </label>
                   <input
                     required
                     value={actorName}
                     onChange={(e) => setActorName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                    className="w-full px-3 py-2 rounded-2xl border border-slate-300 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-[#4D4D4D] dark:text-[#C8DACD] mb-1">
                     Valor Total (R$) *
                   </label>
                   <input
@@ -224,11 +211,11 @@ export function SupplierPortalPage() {
                     value={quoteValue}
                     onChange={(e) => setQuoteValue(e.target.value)}
                     placeholder="680.00"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                    className="w-full px-3 py-2 rounded-2xl border border-slate-300 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-[#4D4D4D] dark:text-[#C8DACD] mb-1">
                     Prazo (dias úteis) *
                   </label>
                   <input
@@ -238,12 +225,12 @@ export function SupplierPortalPage() {
                     value={quoteDays}
                     onChange={(e) => setQuoteDays(e.target.value)}
                     placeholder="5"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                    className="w-full px-3 py-2 rounded-2xl border border-slate-300 text-sm"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-[#4D4D4D] dark:text-[#C8DACD] mb-1">
                   Observações Técnicas (espessura, montagem, etc.)
                 </label>
                 <textarea
@@ -251,14 +238,14 @@ export function SupplierPortalPage() {
                   value={quoteNotes}
                   onChange={(e) => setQuoteNotes(e.target.value)}
                   placeholder="Ex: Fotopolímero 1.7mm incluso montagem."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  className="w-full px-3 py-2 rounded-2xl border border-slate-300 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-[#4D4D4D] dark:text-[#C8DACD] mb-1">
                   Anexar Orçamento Próprio (PDF ou Imagem — opcional)
                 </label>
-                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-dashed border-slate-300 dark:border-[#1D3B24] bg-[#F5F5F5] dark:bg-[#08140B] hover:bg-slate-100 dark:hover:bg-[#132D19] text-xs font-semibold text-[#4D4D4D] dark:text-[#C8DACD] cursor-pointer">
                   <Upload className="w-4 h-4 text-purple-600" />
                   <span>{quoteFile ? quoteFile.filename : 'Selecionar arquivo de orçamento'}</span>
                   <input
@@ -290,7 +277,7 @@ export function SupplierPortalPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-purple-600 text-white font-bold text-sm hover:bg-purple-700 disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#009C3B] text-white font-bold text-sm hover:bg-purple-700 disabled:opacity-50"
               >
                 <Send className="w-4 h-4" /> Enviar Orçamento para Implasverde
               </button>
@@ -298,26 +285,26 @@ export function SupplierPortalPage() {
           )}
 
           {isInProduction && (
-            <form onSubmit={handleMarkDelivered} className="border-t border-slate-200 pt-5 space-y-4">
-              <div className="p-4 rounded-xl bg-cyan-50 border border-cyan-200 text-sm text-cyan-900">
+            <form onSubmit={handleMarkDelivered} className="border-t border-[#E6E6E6] dark:border-[#1D3B24] pt-5 space-y-4">
+              <div className="p-4 rounded-2xl bg-cyan-50 border border-cyan-200 text-sm text-cyan-900">
                 <strong>Ordem de Produção Autorizada!</strong> Valor aprovado:{' '}
                 {formatBRL(order.quote_value_brl)} • Prazo: {order.quote_lead_time_days} dias úteis.
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-[#4D4D4D] dark:text-[#C8DACD] mb-1">
                   Rastreio / Comprovante de Entrega
                 </label>
                 <input
                   value={deliveryTracking}
                   onChange={(e) => setDeliveryTracking(e.target.value)}
                   placeholder="Ex: Motoboy João - entregue em 02/12"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  className="w-full px-3 py-2 rounded-2xl border border-slate-300 text-sm"
                 />
               </div>
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#009C3B] text-white font-bold text-sm hover:bg-[#078735] disabled:opacity-50"
               >
                 <PackageCheck className="w-4 h-4" /> Confirmar Entrega do Clichê
               </button>
@@ -325,7 +312,7 @@ export function SupplierPortalPage() {
           )}
 
           {!isWaitingQuote && !isInProduction && (
-            <div className="border-t border-slate-200 pt-4 text-sm text-slate-600">
+            <div className="border-t border-[#E6E6E6] dark:border-[#1D3B24] pt-4 text-sm text-[#4D4D4D] dark:text-[#C8DACD]">
               Status atual do pedido: <strong>{order.status}</strong>.
               {order.quote_value_brl && (
                 <span className="ml-2">
@@ -337,21 +324,20 @@ export function SupplierPortalPage() {
           )}
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div className="bg-white dark:bg-[#0F2414] rounded-2xl border border-[#E6E6E6] dark:border-[#1D3B24] p-5 space-y-2.5">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[#4D4D4D] dark:text-[#9DB8A3]">
             Histórico do Pedido
           </h3>
           {events.map((evt) => (
-            <div key={evt.id} className="text-xs flex justify-between gap-3 border-b border-slate-100 pb-2">
+            <div key={evt.id} className="text-xs flex justify-between gap-3 border-b border-[#E6E6E6] dark:border-[#1D3B24] pb-2">
               <div>
-                <span className="font-bold text-slate-800">{evt.actor_name}: </span>
-                <span className="text-slate-600">{evt.comment}</span>
+                <span className="font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">{evt.actor_name}: </span>
+                <span className="text-[#4D4D4D] dark:text-[#C8DACD]">{evt.comment}</span>
               </div>
-              <span className="text-slate-400 shrink-0">{formatDateTime(evt.created_at)}</span>
+              <span className="text-[#4D4D4D] dark:text-[#9DB8A3] shrink-0">{formatDateTime(evt.created_at)}</span>
             </div>
           ))}
         </div>
-      </div>
-    </div>
+    </PortalShell>
   );
 }

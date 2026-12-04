@@ -267,38 +267,64 @@ async function initDb() {
   if (!databaseUrl) {
     storageMode = 'json_file';
     ensureDb();
-    console.log('[Store] Modo arquivo local (server/data/db.json). Defina DATABASE_URL para persistência em PostgreSQL.');
+    console.log('[Store] DB=json | Modo arquivo local (server/data/db.json). Defina DATABASE_URL para persistência em PostgreSQL.');
     return;
   }
 
   try {
-    const useSsl = process.env.DATABASE_SSL !== 'false';
+    const isLocalHost = /@(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(databaseUrl);
+    const sslDisabled =
+      process.env.DATABASE_SSL === 'false' || /sslmode=disable/i.test(databaseUrl) || isLocalHost;
     pgPool = new Pool({
       connectionString: databaseUrl,
-      ssl: useSsl ? { rejectUnauthorized: false } : false,
+      ssl: sslDisabled ? false : { rejectUnauthorized: false },
       max: 5,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 10000,
     });
+    // Evita que um erro de conexão ociosa derrube o processo.
+    pgPool.on('error', (e) => {
+      lastPgError = e.message || 'Erro no pool PostgreSQL';
+      console.error('[Store PG Erro Pool]', lastPgError);
+    });
 
-    await pgPool.query(`
-      CREATE TABLE IF NOT EXISTS app_state (
-        id TEXT PRIMARY KEY,
-        data JSONB NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-    `);
+    // Retry de conexão (bancos gerenciados podem demorar a acordar no boot).
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        await pgPool.query(`
+          CREATE TABLE IF NOT EXISTS app_state (
+            id TEXT PRIMARY KEY,
+            data JSONB NOT NULL,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          );
+        `);
+        lastErr = null;
+        break;
+      } catch (e) {
+        lastErr = e;
+        console.warn(`[Store] Tentativa ${attempt}/3 de conectar no PostgreSQL falhou: ${e.message}`);
+        if (attempt < 3) await new Promise((r) => setTimeout(r, 1500 * attempt));
+      }
+    }
+    if (lastErr) throw lastErr;
 
     const res = await pgPool.query(`SELECT data FROM app_state WHERE id = 'main' LIMIT 1`);
-    if (res.rows.length > 0 && res.rows[0].data) {
-      const loaded = res.rows[0].data;
+    const existing = res.rows.length > 0 ? res.rows[0].data : null;
+    const hasState = existing && typeof existing === 'object' && Array.isArray(existing.users) && existing.users.length > 0;
+    if (hasState) {
+      const loaded = existing;
       migrateDbObject(loaded);
       memoryDb = loaded;
-      writeLocalFile(loaded);
-      console.log(`[Store] PostgreSQL conectado! Estado carregado (${loaded.users?.length || 0} usuários, ${loaded.orders?.length || 0} pedidos).`);
+      try {
+        writeLocalFile(loaded);
+      } catch (e) {
+        console.warn('[Store] Cache local não gravado:', e.message);
+      }
+      console.log(`[Store] DB=postgres | Estado carregado do PostgreSQL (${loaded.users?.length || 0} usuários, ${loaded.orders?.length || 0} pedidos).`);
     } else {
       ensureDb();
-      const seedRaw = fs.readFileSync(DB_PATH, 'utf8');
+      const seedRaw = fs.readFileSync(DB_PATH, 'utf8').replace(/^\uFEFF/, '');
       const initial = JSON.parse(seedRaw);
       migrateDbObject(initial);
       memoryDb = initial;
@@ -307,13 +333,14 @@ async function initDb() {
          ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
         [JSON.stringify(initial)]
       );
-      console.log('[Store] PostgreSQL conectado! Banco inicializado com dados atuais.');
+      console.log(`[Store] DB=postgres | app_state vazio: semeado a partir de server/data/db.json (${initial.users?.length || 0} usuários, ${initial.orders?.length || 0} pedidos).`);
     }
     storageMode = 'postgres';
     lastPgError = null;
   } catch (err) {
     lastPgError = err.message || 'Falha ao conectar no PostgreSQL';
     console.error('[Store PG Erro Init]', lastPgError);
+    console.error('[Store] DB=json | ATENÇÃO: DATABASE_URL definido, mas o PostgreSQL falhou; usando arquivo local (dados podem não persistir em hospedagem efêmera).');
     pgPool = null;
     memoryDb = null;
     storageMode = 'json_file';
@@ -335,6 +362,7 @@ async function flushDb() {
 function getStorageInfo() {
   return {
     mode: storageMode,
+    db: storageMode === 'postgres' ? 'postgres' : 'json',
     postgres_connected: storageMode === 'postgres' && Boolean(pgPool),
     last_error: lastPgError,
   };

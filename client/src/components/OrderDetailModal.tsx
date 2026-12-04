@@ -23,6 +23,8 @@ import { useAuth } from '../context/AuthContext';
 import type { ChatMessage, ClicheriaCatalogItem, OrderDetailResponse, OrderStatus } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { BagArtPreview } from './BagArtPreview';
+import { copyToClipboard, openGmail, openMailClient } from '../utils/mail';
+import { useVisualViewportHeight } from '../utils/useVisualViewport';
 
 const ArtworkInspectorModal = lazy(() =>
   import('./ArtworkInspectorModal').then((m) => ({ default: m.ArtworkInspectorModal }))
@@ -41,6 +43,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const vvHeight = useVisualViewportHeight();
 
   // Action form state
   const [comment, setComment] = useState('');
@@ -162,20 +165,52 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
     }
   }, [orderId]);
 
-  function copyText(id: string, text: string) {
-    navigator.clipboard.writeText(text);
+  async function copyText(id: string, text: string) {
+    const ok = await copyToClipboard(text);
+    if (!ok) {
+      setError('Não foi possível copiar automaticamente. Selecione o texto da mensagem e copie manualmente.');
+      return;
+    }
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   }
 
-  async function handleTransition(toStatus: OrderStatus, extra: Record<string, unknown> = {}) {
-    setSubmitting(true);
+  async function handleTransition(toStatus: OrderStatus, extra: Record<string, unknown> = {}): Promise<boolean> {
+    if (submitting) return false;
     setError('');
+    // Validação no cliente com mensagens claras (o servidor valida novamente)
+    if (toStatus === 'CANCELADO' && !String(extra.comment ?? comment ?? '').trim()) {
+      setError('Informe o motivo do cancelamento antes de confirmar.');
+      return false;
+    }
+    if (toStatus === 'AGUARDANDO_ORCAMENTO_CLICHERIA') {
+      const nm = String(extra.clicheria_name ?? '').trim();
+      const em = String(extra.clicheria_email ?? '').trim();
+      if (!nm) {
+        setError('Informe o nome da clicheria para solicitar o orçamento.');
+        return false;
+      }
+      if (!em) {
+        setError('Informe o e-mail da clicheria para solicitar o orçamento.');
+        return false;
+      }
+      if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(em)) {
+        setError('E-mail da clicheria inválido. Use o formato nome@empresa.com.br.');
+        return false;
+      }
+    }
+    setSubmitting(true);
     try {
       await api.transitionOrder(orderId, {
         to_status: toStatus,
         comment,
         ...extra,
+        ...(toStatus === 'AGUARDANDO_ORCAMENTO_CLICHERIA'
+          ? {
+              clicheria_name: String(extra.clicheria_name ?? '').trim(),
+              clicheria_email: String(extra.clicheria_email ?? '').trim(),
+            }
+          : {}),
       });
       setComment('');
       setRejectComment('');
@@ -183,8 +218,10 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
       setCancelReason('');
       await load();
       onUpdated();
+      return true;
     } catch (err: any) {
-      setError(err.message || 'Erro ao atualizar etapa.');
+      setError(err?.message || 'Erro ao atualizar etapa. Tente novamente.');
+      return false;
     } finally {
       setSubmitting(false);
     }
@@ -267,10 +304,10 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
   const allChecklistOk = chkSpelling && chkDimensions && chkColors;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 dark:bg-black/70 backdrop-blur-xs p-0 sm:p-6">
-      <div className="bg-white dark:bg-[#0F2414] rounded-none sm:rounded-2xl shadow-2xl w-full max-w-5xl h-[100dvh] sm:h-auto sm:max-h-[94dvh] flex flex-col border-0 sm:border border-slate-200 dark:border-[#1D3B24] overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-900/55 dark:bg-black/70 backdrop-blur-xs p-0 sm:p-6 overflow-hidden">
+      <div style={vvHeight ? { height: vvHeight } : undefined} className="bg-white dark:bg-[#0F2414] rounded-none sm:rounded-2xl shadow-2xl w-full max-w-5xl min-w-0 h-[100dvh] sm:h-auto sm:max-h-[94dvh] flex flex-col border-0 sm:border border-slate-200 dark:border-[#1D3B24] overflow-hidden">
         {/* Header */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 dark:border-[#1D3B24] flex items-center justify-between gap-3 bg-slate-50 dark:bg-[#08140B] shrink-0">
+        <div className="px-4 sm:px-6 pt-[max(0.875rem,env(safe-area-inset-top))] sm:pt-4 pb-3.5 sm:pb-4 border-b border-slate-200 dark:border-[#1D3B24] flex items-center justify-between gap-3 bg-slate-50 dark:bg-[#08140B] shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               {order.client_code && (
@@ -308,7 +345,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
         </div>
 
         {/* Tabs */}
-        <div className="px-4 sm:px-6 pt-2 border-b border-slate-200 dark:border-[#1D3B24] bg-slate-50 dark:bg-[#08140B] flex gap-2 shrink-0">
+        <div className="px-4 sm:px-6 pt-2 border-b border-slate-200 dark:border-[#1D3B24] bg-slate-50 dark:bg-[#08140B] flex gap-2 shrink-0 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('details')}
@@ -337,16 +374,35 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-6">
+        <div
+          className={
+            activeTab === 'chat'
+              ? 'flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col p-0 sm:p-6 gap-0'
+              : 'flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-6 space-y-6'
+          }
+        >
           {error && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm">
-              {error}
+            <div
+              role="alert"
+              className={`${
+                activeTab === 'chat' ? 'shrink-0 m-2 sm:mt-0' : 'sticky top-0 z-20 shadow-md'
+              } p-3 rounded-xl bg-rose-50 dark:bg-rose-950 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200 text-sm font-semibold flex items-start gap-2`}
+            >
+              <span className="flex-1 min-w-0 break-words">{error}</span>
+              <button
+                type="button"
+                onClick={() => setError('')}
+                aria-label="Fechar aviso"
+                className="shrink-0 p-0.5 rounded-full hover:bg-rose-100 dark:hover:bg-rose-900 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
           )}
 
           {activeTab === 'chat' ? (
-            <div className="flex flex-col h-[62dvh] sm:h-[58vh] bg-[#F5F5F5]/70 dark:bg-[#08140B] rounded-2xl border border-[#E6E6E6] dark:border-[#1D3B24] overflow-hidden">
-              <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            <div className="flex flex-col flex-1 min-h-0 min-w-0 sm:flex-none sm:h-[58vh] bg-[#F5F5F5]/70 dark:bg-[#08140B] rounded-none sm:rounded-2xl border-0 sm:border border-[#E6E6E6] dark:border-[#1D3B24] overflow-hidden">
+              <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain p-3 sm:p-4 space-y-3">
                 {chatLoading ? (
                   <div className="text-center text-xs text-[#4D4D4D] dark:text-[#9DB8A3] py-8">
                     Carregando mensagens do pedido...
@@ -372,7 +428,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                           </div>
                         )}
                         <div
-                          className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
+                          className={`max-w-[85%] sm:max-w-[78%] min-w-0 break-words [overflow-wrap:anywhere] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
                             isMe
                               ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white rounded-br-xs'
                               : 'bg-white dark:bg-[#0F2414] text-[#1A1A1A] dark:text-[#F2F7F3] border border-[#E6E6E6] dark:border-[#1D3B24] rounded-bl-xs'
@@ -400,7 +456,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
               </div>
 
               {chatNotice && (
-                <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-[#009C3B]/30 dark:border-emerald-800 text-[#0E3801] dark:text-emerald-300 text-[11px] font-semibold flex items-center gap-1.5">
+                <div className="mx-3 sm:mx-4 mb-2 shrink-0 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-[#009C3B]/30 dark:border-emerald-800 text-[#0E3801] dark:text-emerald-300 text-[11px] font-semibold flex items-center gap-1.5">
                   <MailCheck className="w-3.5 h-3.5 text-[#009C3B] dark:text-[#99F90C] shrink-0" />
                   <span className="truncate">{chatNotice}</span>
                 </div>
@@ -408,18 +464,19 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
 
               <form
                 onSubmit={handleSendChat}
-                className="p-3 bg-white dark:bg-[#0F2414] border-t border-[#E6E6E6] dark:border-[#1D3B24] flex items-center gap-2"
+                className="shrink-0 sticky bottom-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] bg-white dark:bg-[#0F2414] border-t border-[#E6E6E6] dark:border-[#1D3B24] flex items-center gap-2"
               >
                 <input
                   value={chatText}
                   onChange={(e) => setChatText(e.target.value)}
                   placeholder={`Enviar mensagem sobre ${order.code || 'este pedido'}...`}
-                  className="flex-1 px-4 py-2.5 rounded-full bg-white dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#9DB8A3]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
+                  enterKeyHint="send"
+                  className="flex-1 min-w-0 min-h-[44px] px-4 py-2.5 rounded-full bg-white dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24] text-base sm:text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#9DB8A3]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
                 />
                 <button
                   type="submit"
                   disabled={chatSending || !chatText.trim()}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
                   Enviar
@@ -935,9 +992,11 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                         </div>
                         <div>
                           <label className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] mb-1">
-                            E-mail da Clicheria
+                            E-mail da Clicheria *
                           </label>
                           <input
+                            type="email"
+                            inputMode="email"
                             value={clicheriaEmail}
                             onChange={(e) => setClicheriaEmail(e.target.value)}
                             placeholder="orcamentos@clicheria.com.br"
@@ -963,6 +1022,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                         )}
 
                       <button
+                        type="button"
                         disabled={submitting}
                         onClick={async () => {
                           if (saveClicheriaToCatalog && clicheriaName.trim() && clicheriaEmail.trim()) {
@@ -982,9 +1042,9 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                             clicheria_email: clicheriaEmail,
                           });
                         }}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                       >
-                        Solicitar Orçamento à Clicheria <ArrowRight className="w-4 h-4" />
+                        {submitting ? 'Enviando solicitação...' : 'Solicitar Orçamento à Clicheria'} <ArrowRight className="w-4 h-4" />
                       </button>
                     </div>
                   )}
@@ -1210,28 +1270,34 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                   <div className="pt-2 border-t border-[#E6E6E6] dark:border-[#1D3B24]">
                     {!showCancel ? (
                       <button
+                        type="button"
                         onClick={() => setShowCancel(true)}
                         className="inline-flex items-center gap-1 text-xs text-[#4D4D4D] dark:text-[#9DB8A3] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                       >
                         <Ban className="w-3.5 h-3.5" /> Cancelar pedido
                       </button>
                     ) : (
-                      <div className="flex items-center gap-2 mt-2">
+                      <div className="flex flex-wrap items-center gap-2 mt-2">
                         <input
                           value={cancelReason}
                           onChange={(e) => setCancelReason(e.target.value)}
                           placeholder="Motivo do cancelamento..."
-                          className="flex-1 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#0F2414] border border-rose-200 dark:border-rose-800 text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                          className="flex-1 min-w-[180px] px-3.5 py-1.5 rounded-full bg-white dark:bg-[#0F2414] border border-rose-200 dark:border-rose-800 text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
                         />
                         <button
+                          type="button"
                           disabled={submitting}
-                          onClick={() => handleTransition('CANCELADO', { comment: cancelReason })}
-                          className="px-4 py-1.5 rounded-full bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 cursor-pointer"
+                          onClick={() => handleTransition('CANCELADO', { comment: cancelReason.trim() })}
+                          className="px-4 py-1.5 rounded-full bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                         >
-                          Confirmar
+                          {submitting ? 'Cancelando...' : 'Confirmar cancelamento'}
                         </button>
                         <button
-                          onClick={() => setShowCancel(false)}
+                          type="button"
+                          onClick={() => {
+                            setShowCancel(false);
+                            setCancelReason('');
+                          }}
                           className="px-3 py-1.5 text-xs text-[#4D4D4D] dark:text-[#9DB8A3] cursor-pointer"
                         >
                           Voltar
@@ -1265,6 +1331,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                       </pre>
                       <div className="flex flex-wrap gap-2">
                         <button
+                          type="button"
                           onClick={() => copyText(draft.id, `${draft.subject}\n\n${draft.body}`)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-white"
                         >
@@ -1274,16 +1341,24 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                             </>
                           ) : (
                             <>
-                              <Copy className="w-3.5 h-3.5" /> Copiar Texto
+                              <Copy className="w-3.5 h-3.5" /> Copiar texto
                             </>
                           )}
                         </button>
-                        <a
-                          href={draft.mailtoUrl}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white"
+                        <button
+                          type="button"
+                          onClick={() => openMailClient(draft.to, draft.subject, draft.body)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white cursor-pointer"
                         >
-                          <Mail className="w-3.5 h-3.5" /> Abrir E-mail
-                        </a>
+                          <Mail className="w-3.5 h-3.5" /> Abrir no Cliente de Email
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openGmail(draft.to, draft.subject, draft.body)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" /> Abrir no Gmail
+                        </button>
                         <a
                           href={draft.whatsappUrl}
                           target="_blank"

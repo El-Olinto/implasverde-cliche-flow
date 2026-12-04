@@ -209,6 +209,7 @@ app.get('/api/health', (req, res) => {
     ok: true,
     service: 'implasverde-cliche-flow',
     version: '7.0.0',
+    db: getStorageInfo().db,
     storage: getStorageInfo(),
     timestamp: new Date().toISOString(),
   });
@@ -1341,6 +1342,7 @@ app.post(
 );
 
 app.patch('/api/orders/:id/transition', requireAuth, async (req, res) => {
+  try {
   const db = readDb();
   const idx = db.orders.findIndex((o) => o.id === req.params.id);
   if (idx === -1) {
@@ -1353,7 +1355,10 @@ app.patch('/api/orders/:id/transition', requireAuth, async (req, res) => {
 
   if (!canUserViewOrder(req.user, order) || !canUserTransitionOrder(req.user, order, toStatus)) {
     return res.status(403).json({
-      error: `Perfil ${req.user.role} não tem permissão para mover este pedido para ${toStatus}.`,
+      error:
+        toStatus === 'CANCELADO'
+          ? `Seu perfil (${req.user.role}) não tem permissão para cancelar este pedido.`
+          : `Perfil ${req.user.role} não tem permissão para mover este pedido para ${toStatus}.`,
     });
   }
 
@@ -1393,13 +1398,21 @@ app.patch('/api/orders/:id/transition', requireAuth, async (req, res) => {
   writeDb(db);
 
   const baseUrl = getFrontendBaseUrl(req);
-  await notifyOrderTransition(db, result.updatedOrder, toStatus, req.user.id, baseUrl);
+  try {
+    await notifyOrderTransition(db, result.updatedOrder, toStatus, req.user.id, baseUrl);
+  } catch (notifyErr) {
+    console.error('[Transition] Falha ao notificar por e-mail (transição já aplicada):', notifyErr && notifyErr.message);
+  }
   const canSeeDrafts = [ROLES.COMERCIAL, ROLES.DESIGN, ROLES.GESTOR, ROLES.DEV].includes(req.user.role);
   res.json({
     order: result.updatedOrder,
     event: result.event,
     drafts: canSeeDrafts ? generateDrafts(result.updatedOrder, baseUrl) : [],
   });
+  } catch (err) {
+    console.error('[Transition] Erro inesperado:', err);
+    res.status(500).json({ error: 'Erro interno ao atualizar a etapa do pedido. Tente novamente.' });
+  }
 });
 
 // ==================== UPLOAD DE ARTE & ANOTAÇÕES (v3.1) ====================
