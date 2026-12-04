@@ -238,6 +238,18 @@ function migrateDbObject(db) {
       ord.quote_attachment = null;
       migrated = true;
     }
+    if (!Array.isArray(ord.attachments)) {
+      ord.attachments = [];
+      migrated = true;
+    }
+    if (ord.material_color === undefined) {
+      ord.material_color = '';
+      migrated = true;
+    }
+    if (ord.desired_deadline === undefined) {
+      ord.desired_deadline = '';
+      migrated = true;
+    }
   }
   return migrated;
 }

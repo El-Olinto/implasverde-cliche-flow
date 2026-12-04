@@ -162,7 +162,11 @@ export const api = {
       method: 'DELETE',
     }),
 
-  createOrder: (payload: Partial<Order>) =>
+  createOrder: (
+    payload: Omit<Partial<Order>, 'attachments'> & {
+      attachments?: Array<{ filename: string; mimeType: string; dataBase64: string }>;
+    }
+  ) =>
     request<{ order: Order }>('/api/orders', {
       method: 'POST',
       body: JSON.stringify(payload),

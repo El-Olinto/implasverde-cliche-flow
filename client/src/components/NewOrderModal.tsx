@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, PlusCircle, UserPlus } from 'lucide-react';
+import { X, PlusCircle, UserPlus, Upload, FileText, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import type { ClientRecord } from '../types';
@@ -28,6 +28,30 @@ const BAG_TYPES = [
   'Bobina Impressa',
 ];
 
+const MATERIAL_COLOR_PRESETS = [
+  'Branco',
+  'Transparente',
+  'Virgem Natural',
+  'Reciclado Canela',
+  'Reciclado Preto',
+  'Reciclado Colorido',
+  'Pigmentado',
+];
+
+interface StagedOrderAttachment {
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  dataBase64: string;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
   const { user } = useAuth();
   const isClient = user?.role === 'CLIENTE';
@@ -52,10 +76,14 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
     bag_type: 'Sacola Alça Camiseta',
     dimensions: '40x50 cm',
     material: 'PEAD Virgem 0,04mm',
+    material_color: 'Branco',
     print_colors: '2 cores (Verde + Branco)',
     quantity: 100,
+    desired_deadline: '',
     notes: '',
   });
+  const [attachments, setAttachments] = useState<StagedOrderAttachment[]>([]);
+  const [dragActive, setDragActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -110,12 +138,62 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
     }
   }
 
+  function handleAddFiles(fileList: FileList | null) {
+    if (!fileList || fileList.length === 0) return;
+    const allowed = [
+      'image/png',
+      'image/jpeg',
+      'image/jpg',
+      'image/webp',
+      'image/svg+xml',
+      'application/pdf',
+    ];
+    setError('');
+    Array.from(fileList).forEach((file) => {
+      const mime = (file.type || '').toLowerCase();
+      if (!allowed.includes(mime)) {
+        setError(`Formato não suportado (${file.name}). Envie PNG, JPG, WebP, SVG ou PDF.`);
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        setError(`O arquivo "${file.name}" excede o limite de 15 MB.`);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataBase64 = String(reader.result || '');
+        setAttachments((prev) => [
+          ...prev,
+          {
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            filename: file.name,
+            mimeType: mime,
+            sizeBytes: file.size,
+            dataBase64,
+          },
+        ]);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function removeAttachment(id: string) {
+    setAttachments((prev) => prev.filter((a) => a.id !== id));
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      await api.createOrder(form);
+      await api.createOrder({
+        ...form,
+        attachments: attachments.map(({ filename, mimeType, dataBase64 }) => ({
+          filename,
+          mimeType,
+          dataBase64,
+        })),
+      });
       onCreated();
       onClose();
     } catch (err: any) {
@@ -354,7 +432,7 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 Material / Espessura *
@@ -363,9 +441,30 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
                 required
                 value={form.material}
                 onChange={(e) => setForm({ ...form, material: e.target.value })}
+                placeholder="Ex: PEAD Virgem 0,04mm"
                 className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
+                Cor / Tipo do Material
+              </label>
+              <input
+                list="material-color-presets"
+                value={form.material_color}
+                onChange={(e) => setForm({ ...form, material_color: e.target.value })}
+                placeholder="Ex: Branco, Transparente, Reciclado..."
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
+              />
+              <datalist id="material-color-presets">
+                {MATERIAL_COLOR_PRESETS.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 Cores de Impressão *
@@ -374,6 +473,7 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
                 required
                 value={form.print_colors}
                 onChange={(e) => setForm({ ...form, print_colors: e.target.value })}
+                placeholder="Ex: 2 cores (Verde + Branco)"
                 className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
@@ -390,19 +490,115 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
                 className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
+                Prazo Desejado
+              </label>
+              <input
+                type="date"
+                value={form.desired_deadline}
+                onChange={(e) => setForm({ ...form, desired_deadline: e.target.value })}
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
+              />
+            </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
-              Observações do Comercial / Briefing da Arte
+              Observações do Comercial / Briefing Detalhado da Arte
             </label>
             <textarea
               rows={3}
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              placeholder="Detalhes do logo, cores Pantone, prazo desejado pelo cliente..."
+              placeholder="Detalhes do logo, cores Pantone, frente/verso, telefones, redes sociais..."
               className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1.5">
+              Anexar Arquivos / Referências do Pedido
+            </label>
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragActive(false);
+                handleAddFiles(e.dataTransfer.files);
+              }}
+              className={`flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
+                dragActive
+                  ? 'border-[#009C3B] bg-emerald-50/70 dark:bg-emerald-950/30'
+                  : 'border-slate-300 dark:border-[#1D3B24] bg-slate-50 dark:bg-[#08140B] hover:border-[#009C3B]'
+              }`}
+            >
+              <Upload className="w-5 h-5 text-[#009C3B] dark:text-[#99F90C]" />
+              <span className="text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] text-center">
+                Clique ou arraste logos, briefings e referências aqui
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-[#9DB8A3]">
+                PNG, JPG, WebP, SVG ou PDF (até 15 MB por arquivo)
+              </span>
+              <input
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf"
+                className="hidden"
+                onChange={(e) => {
+                  handleAddFiles(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+
+            {attachments.length > 0 && (
+              <div className="mt-2.5 space-y-2">
+                {attachments.map((att) => {
+                  const isImage = att.mimeType.startsWith('image/');
+                  return (
+                    <div
+                      key={att.id}
+                      className="flex items-center justify-between gap-2.5 p-2 rounded-lg border border-slate-200 dark:border-[#1D3B24] bg-slate-50 dark:bg-[#08140B]"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {isImage ? (
+                          <img
+                            src={att.dataBase64}
+                            alt={att.filename}
+                            className="w-9 h-9 rounded object-cover border border-slate-200 dark:border-[#1D3B24] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex items-center justify-center shrink-0">
+                            <FileText className="w-4 h-4 text-rose-600 dark:text-rose-300" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-800 dark:text-[#F2F7F3] truncate">
+                            {att.filename}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-[#9DB8A3]">
+                            {formatBytes(att.sizeBytes)}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeAttachment(att.id)}
+                        title="Remover anexo"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           </div>

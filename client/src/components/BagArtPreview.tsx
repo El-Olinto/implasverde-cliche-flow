@@ -41,14 +41,14 @@ export function BagArtPreview({
       </div>
       <div
         onClick={onInspect}
-        className={`p-4 flex items-center justify-center bg-slate-100/70 dark:bg-[#08140B]/70 relative group ${
+        className={`p-4 flex items-center justify-center bg-slate-100/70 dark:bg-[#08140B]/70 relative group overflow-hidden ${
           onInspect ? 'cursor-pointer' : ''
         }`}
       >
         <img
           src={artUrl}
           alt={`Arte v${artVersion} - ${clientName}`}
-          className="max-h-72 w-auto rounded-lg object-contain shadow-sm transition-transform group-hover:scale-[1.01]"
+          className="max-h-72 w-auto rounded-lg object-contain shadow-sm transition-transform duration-300 ease-out group-hover:scale-[1.05]"
         />
         {onInspect && (
           <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/20 transition-colors flex items-center justify-center">

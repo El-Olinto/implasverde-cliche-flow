@@ -24,7 +24,8 @@ type BgMode = 'white' | 'checker' | 'dark' | 'implasverde';
 interface ArtworkInspectorModalProps {
   order: Order;
   onClose: () => void;
-  onAnnotationsUpdated: (annotations: ArtAnnotation[]) => void;
+  onAnnotationsUpdated?: (annotations: ArtAnnotation[]) => void;
+  allowAnnotations?: boolean;
 }
 
 function formatBytes(bytes?: number | null): string {
@@ -38,9 +39,11 @@ export function ArtworkInspectorModal({
   order,
   onClose,
   onAnnotationsUpdated,
+  allowAnnotations = true,
 }: ArtworkInspectorModalProps) {
   const { user } = useAuth();
-  const canResolve = user ? ['DESIGN', 'GESTOR', 'DEV'].includes(user.role) : false;
+  const canAnnotate = allowAnnotations && Boolean(user);
+  const canResolve = canAnnotate && user ? ['DESIGN', 'GESTOR', 'DEV'].includes(user.role) : false;
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -177,7 +180,7 @@ export function ArtworkInspectorModal({
   }
 
   function handleArtClick(e: React.MouseEvent) {
-    if (!pinMode || !imgRef.current) return;
+    if (!canAnnotate || !pinMode || !imgRef.current) return;
     e.stopPropagation();
     const rect = imgRef.current.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -210,7 +213,7 @@ export function ArtworkInspectorModal({
         severity: pinSeverity,
       });
       setAnnotations(res.annotations);
-      onAnnotationsUpdated(res.annotations);
+      onAnnotationsUpdated?.(res.annotations);
       setSelectedPinId(res.annotation.id);
       setPendingPin(null);
       setPinComment('');
@@ -227,7 +230,7 @@ export function ArtworkInspectorModal({
     try {
       const res = await api.resolveAnnotation(order.id, ann.id, !ann.resolved);
       setAnnotations(res.annotations);
-      onAnnotationsUpdated(res.annotations);
+      onAnnotationsUpdated?.(res.annotations);
     } catch (err: any) {
       setError(err.message || 'Erro ao atualizar marcador.');
     } finally {
@@ -412,20 +415,22 @@ export function ArtworkInspectorModal({
             </button>
           )}
 
-          <button
-            onClick={() => {
-              setPinMode((v) => !v);
-              setPendingPin(null);
-            }}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-              pinMode
-                ? 'bg-rose-600 border-rose-400 text-white shadow-lg shadow-rose-600/30'
-                : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
-            }`}
-          >
-            <MapPin className="w-3.5 h-3.5" />
-            {pinMode ? 'Modo Marcação Ativo (Clique na Arte)' : 'Marcar Erro/Ponto'}
-          </button>
+          {canAnnotate && (
+            <button
+              onClick={() => {
+                setPinMode((v) => !v);
+                setPendingPin(null);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                pinMode
+                  ? 'bg-rose-600 border-rose-400 text-white shadow-lg shadow-rose-600/30'
+                  : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
+              }`}
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              {pinMode ? 'Modo Marcação Ativo (Clique na Arte)' : 'Marcar Erro/Ponto'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -692,7 +697,9 @@ export function ArtworkInspectorModal({
                 <AlertCircle className="w-8 h-8 mx-auto text-slate-600" />
                 <p>Nenhum ponto marcado nesta arte.</p>
                 <p className="text-[11px] text-slate-500">
-                  Ative &ldquo;Marcar Erro/Ponto&rdquo; acima e clique na imagem para apontar ajustes.
+                  {canAnnotate
+                    ? 'Ative “Marcar Erro/Ponto” acima e clique na imagem para apontar ajustes.'
+                    : 'Visualização de conferência em alta precisão (zoom, pan, grade e fundos).'}
                 </p>
               </div>
             ) : (

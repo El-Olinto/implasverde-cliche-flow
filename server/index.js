@@ -54,7 +54,7 @@ app.use(
   })
 );
 app.use(cors());
-app.use(express.json({ limit: '25mb' }));
+app.use(express.json({ limit: '50mb' }));
 
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -1025,6 +1025,60 @@ app.get('/api/orders', requireAuth, (req, res) => {
   });
 });
 
+const ALLOWED_ORDER_ATTACHMENT_MIMES = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp',
+  'image/svg+xml': 'svg',
+  'application/pdf': 'pdf',
+};
+
+function saveOrderAttachments(orderId, attachmentsInput) {
+  if (!Array.isArray(attachmentsInput) || attachmentsInput.length === 0) {
+    return { attachments: [] };
+  }
+  if (!fs.existsSync(UPLOADS_DIR)) {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  }
+  const saved = [];
+  for (let i = 0; i < attachmentsInput.length; i += 1) {
+    const item = attachmentsInput[i];
+    if (!item || typeof item !== 'object') continue;
+    const normalizedMime = String(item.mimeType || '').trim().toLowerCase();
+    const ext = ALLOWED_ORDER_ATTACHMENT_MIMES[normalizedMime];
+    if (!ext) {
+      return {
+        error: `Formato de anexo não suportado (${item.filename || 'arquivo'}). Envie PNG, JPG, WebP, SVG ou PDF.`,
+      };
+    }
+    const rawBase64 = String(item.dataBase64 || '').trim();
+    const base64Clean = rawBase64.includes('base64,') ? rawBase64.split('base64,').pop() : rawBase64;
+    if (!base64Clean) {
+      return { error: `Arquivo anexo vazio (${item.filename || 'arquivo'}).` };
+    }
+    const buffer = Buffer.from(base64Clean, 'base64');
+    if (buffer.length > 15 * 1024 * 1024) {
+      return {
+        error: `O anexo "${item.filename || 'arquivo'}" excede o limite de 15 MB.`,
+      };
+    }
+    const attId = `att_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+    const savedFilename = `order_${orderId}_${Date.now()}_${i}.${ext}`;
+    const targetPath = path.join(UPLOADS_DIR, savedFilename);
+    fs.writeFileSync(targetPath, buffer);
+    saved.push({
+      id: attId,
+      filename: path.basename(String(item.filename || savedFilename)),
+      mimeType: normalizedMime,
+      sizeBytes: buffer.length,
+      url: `/api/uploads/${savedFilename}`,
+      uploaded_at: new Date().toISOString(),
+    });
+  }
+  return { attachments: saved };
+}
+
 app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.CLIENTE, ROLES.GESTOR, ROLES.DEV), (req, res) => {
   const body = req.body || {};
   const db = readDb();
@@ -1049,6 +1103,10 @@ app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.CLIENTE,
 
   const now = new Date().toISOString();
   const id = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const attachmentResult = saveOrderAttachments(id, body.attachments);
+  if (attachmentResult.error) {
+    return res.status(400).json({ error: attachmentResult.error });
+  }
   const code = '';
   const cliche_code = String(body.cliche_code || '').trim();
   const resolvedClientCode = String(
@@ -1098,9 +1156,12 @@ app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.CLIENTE,
     bag_type: String(body.bag_type).trim(),
     dimensions: String(body.dimensions).trim(),
     material: String(body.material).trim(),
+    material_color: String(body.material_color || '').trim(),
     print_colors: String(body.print_colors).trim(),
     quantity: Number(body.quantity) || 100,
+    desired_deadline: String(body.desired_deadline || '').trim(),
     notes: String(body.notes || '').trim(),
+    attachments: attachmentResult.attachments,
     status: STATUSES.PEDIDO_RECEBIDO,
     art_version: 1,
     art_url: '',
@@ -1667,11 +1728,17 @@ app.get('/api/public/client/:token', (req, res) => {
       bag_type: order.bag_type,
       dimensions: order.dimensions,
       material: order.material,
+      material_color: order.material_color || '',
       print_colors: order.print_colors,
       quantity: order.quantity,
+      desired_deadline: order.desired_deadline || '',
       status: order.status,
       art_version: order.art_version,
       art_url: order.art_url,
+      art_preview_url: order.art_preview_url || '',
+      art_metadata: order.art_metadata || null,
+      art_history: order.art_history || [],
+      art_annotations: order.art_annotations || [],
       art_notes: order.art_notes,
       quote_value_brl: order.quote_value_brl,
       quote_lead_time_days: order.quote_lead_time_days,
@@ -1759,11 +1826,17 @@ app.get('/api/public/supplier/:token', (req, res) => {
       bag_type: order.bag_type,
       dimensions: order.dimensions,
       material: order.material,
+      material_color: order.material_color || '',
       print_colors: order.print_colors,
       quantity: order.quantity,
+      desired_deadline: order.desired_deadline || '',
       status: order.status,
       art_version: order.art_version,
       art_url: order.art_url,
+      art_preview_url: order.art_preview_url || '',
+      art_metadata: order.art_metadata || null,
+      art_history: order.art_history || [],
+      art_annotations: order.art_annotations || [],
       art_notes: order.art_notes,
       quote_value_brl: order.quote_value_brl,
       quote_lead_time_days: order.quote_lead_time_days,

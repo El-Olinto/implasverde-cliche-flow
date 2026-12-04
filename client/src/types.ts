@@ -103,6 +103,15 @@ export interface QuoteAttachment {
   uploaded_at: string;
 }
 
+export interface OrderAttachment {
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  url: string;
+  uploaded_at: string;
+}
+
 export interface ClientRecord {
   id: string;
   client_code: string;
@@ -130,9 +139,12 @@ export interface Order {
   bag_type: string;
   dimensions: string;
   material: string;
+  material_color?: string;
   print_colors: string;
   quantity: number;
+  desired_deadline?: string;
   notes: string;
+  attachments?: OrderAttachment[];
   status: OrderStatus;
   art_version: number;
   art_url: string;

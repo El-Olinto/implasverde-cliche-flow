@@ -1,0 +1,13 @@
+<svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="96" height="96" rx="22" fill="#009C3B" />
+  <g transform="translate(10.2, 15.6) scale(0.9)">
+    <path
+      d="M25 23C33 22 39 29 38 38C37 46 31 51 24 51C17 51 12 45 13 37C14 28 18 24 25 23Z"
+      fill="#FFFFFF"
+    />
+    <path
+      d="M58 8C69 8 76 18 75 32C74 49 62 63 42 65C29 66 19 61 13 54C22 57 34 57 43 52C51 47 52 38 50 30C48 21 49 9 58 8Z"
+      fill="#FFFFFF"
+    />
+  </g>
+</svg>

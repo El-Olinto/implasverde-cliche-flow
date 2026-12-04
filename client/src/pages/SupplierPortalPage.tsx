@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { CheckCircle2, AlertTriangle, Send, PackageCheck, Upload, FileText } from 'lucide-react';
 import { api, formatBRL, formatDateTime } from '../api';
@@ -6,6 +6,10 @@ import type { Order, OrderEvent } from '../types';
 import { BagArtPreview } from '../components/BagArtPreview';
 import { StatusBadge } from '../components/StatusBadge';
 import { PortalShell } from '../components/PortalShell';
+
+const ArtworkInspectorModal = lazy(() =>
+  import('../components/ArtworkInspectorModal').then((m) => ({ default: m.ArtworkInspectorModal }))
+);
 
 export function SupplierPortalPage() {
   const { token } = useParams<{ token: string }>();
@@ -26,6 +30,7 @@ export function SupplierPortalPage() {
     dataBase64: string;
   } | null>(null);
   const [deliveryTracking, setDeliveryTracking] = useState('');
+  const [showInspector, setShowInspector] = useState(false);
 
   async function load() {
     if (!token) return;
@@ -182,6 +187,8 @@ export function SupplierPortalPage() {
             clientName={order.client_name}
             dimensions={order.dimensions}
             printColors={order.print_colors}
+            openAnnotationsCount={(order.art_annotations || []).filter((a) => !a.resolved).length}
+            onInspect={order.art_url ? () => setShowInspector(true) : undefined}
           />
 
           {isWaitingQuote && (
@@ -338,6 +345,16 @@ export function SupplierPortalPage() {
             </div>
           ))}
         </div>
+
+        <Suspense fallback={null}>
+          {showInspector && (
+            <ArtworkInspectorModal
+              order={order}
+              allowAnnotations={false}
+              onClose={() => setShowInspector(false)}
+            />
+          )}
+        </Suspense>
     </PortalShell>
   );
 }

@@ -674,6 +674,12 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                     <span className="text-slate-400 dark:text-[#9DB8A3] block">Material</span>
                     <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.material}</span>
                   </div>
+                  {order.material_color && (
+                    <div>
+                      <span className="text-slate-400 dark:text-[#9DB8A3] block">Cor / Tipo</span>
+                      <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.material_color}</span>
+                    </div>
+                  )}
                   <div>
                     <span className="text-slate-400 dark:text-[#9DB8A3] block">Cores</span>
                     <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.print_colors}</span>
@@ -684,6 +690,14 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                       {order.quantity.toLocaleString('pt-BR')} kg
                     </span>
                   </div>
+                  {order.desired_deadline && (
+                    <div>
+                      <span className="text-slate-400 dark:text-[#9DB8A3] block">Prazo Desejado</span>
+                      <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">
+                        {new Date(`${order.desired_deadline}T12:00:00`).toLocaleDateString('pt-BR')}
+                      </span>
+                    </div>
+                  )}
                   <div>
                     <span className="text-slate-400 dark:text-[#9DB8A3] block">Comercial</span>
                     <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.commercial_owner}</span>
@@ -692,6 +706,48 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 {order.notes && (
                   <div className="pt-2 border-t border-slate-200 dark:border-[#1D3B24] text-xs text-slate-600 dark:text-[#9DB8A3]">
                     <span className="font-semibold text-slate-700 dark:text-[#F2F7F3]">Obs:</span> {order.notes}
+                  </div>
+                )}
+                {order.attachments && order.attachments.length > 0 && (
+                  <div className="pt-2.5 border-t border-slate-200 dark:border-[#1D3B24] space-y-2">
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9DB8A3]">
+                      Anexos / Referências do Pedido ({order.attachments.length})
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {order.attachments.map((att) => {
+                        const isImage = att.mimeType?.startsWith('image/');
+                        return (
+                          <a
+                            key={att.id}
+                            href={att.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] hover:border-[#009C3B] transition-colors group"
+                          >
+                            {isImage ? (
+                              <img
+                                src={att.url}
+                                alt={att.filename}
+                                className="w-10 h-10 rounded object-cover border border-slate-200 dark:border-[#1D3B24] shrink-0"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex items-center justify-center shrink-0">
+                                <FileText className="w-4 h-4 text-rose-600 dark:text-rose-300" />
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold text-slate-800 dark:text-[#F2F7F3] truncate group-hover:text-[#009C3B]">
+                                {att.filename}
+                              </p>
+                              <p className="text-[11px] text-slate-400 dark:text-[#9DB8A3]">
+                                {(att.sizeBytes / 1024).toFixed(1)} KB
+                              </p>
+                            </div>
+                            <Download className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#009C3B] shrink-0" />
+                          </a>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
