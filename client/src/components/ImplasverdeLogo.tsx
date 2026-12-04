@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 interface ImplasverdeLogoProps {
   variant?: 'light' | 'dark';
   size?: 'sm' | 'md' | 'lg';
@@ -11,12 +13,12 @@ export function ImplasverdeLogo({
   layout = 'horizontal',
   iconOnlyOnMobile = false,
 }: ImplasverdeLogoProps) {
+  const uid = useId().replace(/:/g, '');
   const isLight = variant === 'light';
   const isStacked = layout === 'stacked';
 
-  const emblemClass = isLight ? 'text-white' : 'text-[#009C3B] dark:text-[#00A63C]';
-  const titleColor = isLight ? 'text-white' : 'text-[#0E3801] dark:text-[#F2F7F3]';
-  const subColor = isLight ? 'text-white/90' : 'text-[#009C3B] dark:text-[#99F90C]';
+  const titleColor = isLight ? 'text-white' : 'text-[#1D4A0F] dark:text-[#F2F7F3]';
+  const subColor = isLight ? 'text-white/90' : 'text-[#1D4A0F]/85 dark:text-[#99F90C]';
 
   const iconSize = isStacked
     ? size === 'lg'
@@ -33,7 +35,10 @@ export function ImplasverdeLogo({
   const titleSize =
     size === 'sm' ? 'text-xl' : size === 'lg' ? 'text-4xl' : 'text-2xl';
   const subSize =
-    size === 'sm' ? 'text-[7.5px]' : size === 'lg' ? 'text-[10.5px]' : 'text-[8.5px]';
+    size === 'sm' ? 'text-[7px]' : size === 'lg' ? 'text-[10px]' : 'text-[8px]';
+
+  const leftGradId = `imp-left-${uid}`;
+  const rightGradId = `imp-right-${uid}`;
 
   return (
     <div
@@ -41,23 +46,47 @@ export function ImplasverdeLogo({
         isStacked ? 'flex-col items-center gap-1.5' : 'items-center gap-2.5'
       }`}
     >
-      {/* Official two-droplet curved U-shape SVG emblem */}
+      {/* Official Implasverde glossy two-droplet SVG emblem */}
       <svg
-        viewBox="0 0 84 72"
+        viewBox="0 0 92 78"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className={`${iconSize} shrink-0 ${emblemClass}`}
+        className={`${iconSize} shrink-0`}
         aria-hidden="true"
       >
-        {/* Smaller left rounded droplet */}
+        <defs>
+          <linearGradient id={leftGradId} x1="12" y1="56" x2="36" y2="22" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor={isLight ? '#E6FFE9' : '#0B4A1B'} />
+            <stop offset="55%" stopColor={isLight ? '#FFFFFF' : '#008B36'} />
+            <stop offset="100%" stopColor={isLight ? '#FFFFFF' : '#19B24F'} />
+          </linearGradient>
+          <linearGradient id={rightGradId} x1="58" y1="6" x2="40" y2="70" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor={isLight ? '#FFFFFF' : '#89CC1C'} />
+            <stop offset="55%" stopColor={isLight ? '#F3FFE8' : '#4EA317'} />
+            <stop offset="100%" stopColor={isLight ? '#DCFCE7' : '#3A8713'} />
+          </linearGradient>
+        </defs>
+
+        {/* Left smaller droplet */}
         <path
-          d="M25 23C33 22 39 29 38 38C37 46 31 51 24 51C17 51 12 45 13 37C14 28 18 24 25 23Z"
-          fill="currentColor"
+          d="M21 22C13 22.5 8 29.5 8.5 39.5C9 49.5 16 57 28 58.5C24.5 53 24.5 47 27.5 41.5C30.8 35.5 32.5 29.5 29.5 25C27.5 22.5 24.2 21.8 21 22Z"
+          fill={`url(#${leftGradId})`}
         />
-        {/* Larger right droplet curving down to a point at bottom-left */}
+        {/* Left droplet subtle highlight */}
         <path
-          d="M58 8C69 8 76 18 75 32C74 49 62 63 42 65C29 66 19 61 13 54C22 57 34 57 43 52C51 47 52 38 50 30C48 21 49 9 58 8Z"
-          fill="currentColor"
+          d="M23.5 25.5C27.5 26 29 30.5 27 35.5C25.5 39 22.8 41 21.5 38.5C20 35.5 21 27.5 23.5 25.5Z"
+          fill={isLight ? 'rgba(0, 156, 59, 0.14)' : 'rgba(255, 255, 255, 0.22)'}
+        />
+
+        {/* Right larger sweeping droplet */}
+        <path
+          d="M61 6C73 6 81 16 79.5 31.5C77.8 50.5 63.5 67 40.5 69.5C27.5 71 17 66.5 11.5 60.5C21 63 34 62.5 43.5 56.5C52 51 54.5 41.5 51.5 32C48.8 23.5 49.5 6.5 61 6Z"
+          fill={`url(#${rightGradId})`}
+        />
+        {/* Right droplet subtle glossy highlight */}
+        <path
+          d="M62.5 11.5C70 12 75 18.5 74 28C73 34 69 36.5 65.5 33.5C61.5 30 60 19.5 62.5 11.5Z"
+          fill={isLight ? 'rgba(0, 156, 59, 0.12)' : 'rgba(255, 255, 255, 0.28)'}
         />
       </svg>
 
@@ -68,9 +97,9 @@ export function ImplasverdeLogo({
           implasverde
         </div>
         <div
-          className={`${subSize} font-semibold tracking-[0.06em] uppercase text-right mt-1 ${subColor}`}
+          className={`${subSize} font-bold tracking-[0.05em] uppercase text-right mt-1 ${subColor}`}
         >
-          INDÚSTRIA DE PLÁSTICO BAIXA VERDE
+          INDÚSTRIA DE PLÁSTICOS BAIXA VERDE
         </div>
       </div>
     </div>

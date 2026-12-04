@@ -1,13 +1,34 @@
 <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="96" height="96" rx="22" fill="#009C3B" />
-  <g transform="translate(10.2, 15.6) scale(0.9)">
+  <defs>
+    <linearGradient id="favLeft" x1="12" y1="56" x2="36" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B4A1B" />
+      <stop offset="55%" stop-color="#008B36" />
+      <stop offset="100%" stop-color="#19B24F" />
+    </linearGradient>
+    <linearGradient id="favRight" x1="58" y1="6" x2="40" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#89CC1C" />
+      <stop offset="55%" stop-color="#4EA317" />
+      <stop offset="100%" stop-color="#3A8713" />
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="22" fill="#FFFFFF" />
+  <rect x="2" y="2" width="92" height="92" rx="20" stroke="#E6E6E6" stroke-width="2" />
+  <g transform="translate(8, 11) scale(0.9)">
     <path
-      d="M25 23C33 22 39 29 38 38C37 46 31 51 24 51C17 51 12 45 13 37C14 28 18 24 25 23Z"
-      fill="#FFFFFF"
+      d="M21 22C13 22.5 8 29.5 8.5 39.5C9 49.5 16 57 28 58.5C24.5 53 24.5 47 27.5 41.5C30.8 35.5 32.5 29.5 29.5 25C27.5 22.5 24.2 21.8 21 22Z"
+      fill="url(#favLeft)"
     />
     <path
-      d="M58 8C69 8 76 18 75 32C74 49 62 63 42 65C29 66 19 61 13 54C22 57 34 57 43 52C51 47 52 38 50 30C48 21 49 9 58 8Z"
-      fill="#FFFFFF"
+      d="M23.5 25.5C27.5 26 29 30.5 27 35.5C25.5 39 22.8 41 21.5 38.5C20 35.5 21 27.5 23.5 25.5Z"
+      fill="rgba(255, 255, 255, 0.22)"
+    />
+    <path
+      d="M61 6C73 6 81 16 79.5 31.5C77.8 50.5 63.5 67 40.5 69.5C27.5 71 17 66.5 11.5 60.5C21 63 34 62.5 43.5 56.5C52 51 54.5 41.5 51.5 32C48.8 23.5 49.5 6.5 61 6Z"
+      fill="url(#favRight)"
+    />
+    <path
+      d="M62.5 11.5C70 12 75 18.5 74 28C73 34 69 36.5 65.5 33.5C61.5 30 60 19.5 62.5 11.5Z"
+      fill="rgba(255, 255, 255, 0.28)"
     />
   </g>
 </svg>

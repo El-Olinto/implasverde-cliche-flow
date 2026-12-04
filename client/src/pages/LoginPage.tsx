@@ -110,7 +110,7 @@ export function LoginPage() {
         </div>
 
         <div className="relative z-10 pt-8 mt-8 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-white/75">
-          <span>Implasverde Indústria de Plástico Baixa Verde</span>
+          <span>Implasverde Indústria de Plásticos Baixa Verde</span>
           <span className="inline-flex items-center gap-1.5 font-semibold text-white/90">
             <ShieldCheck className="w-4 h-4 text-[#99F90C]" /> Acesso Protegido por RBAC
           </span>
