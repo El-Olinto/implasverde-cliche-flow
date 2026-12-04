@@ -276,14 +276,22 @@ export function DashboardPage() {
 
     const token = getStoredToken();
     let es: EventSource | null = null;
+    let cancelled = false;
     if (token) {
-      es = new EventSource(`/api/chat/stream?token=${encodeURIComponent(token)}`);
-      es.addEventListener('chat_message', () => {
-        loadUnreadCount();
-      });
+      api
+        .getSseTicket()
+        .then(({ ticket }) => {
+          if (cancelled || !ticket) return;
+          es = new EventSource(`/api/chat/stream?ticket=${encodeURIComponent(ticket)}`);
+          es.addEventListener('chat_message', () => {
+            loadUnreadCount();
+          });
+        })
+        .catch(() => {});
     }
 
     return () => {
+      cancelled = true;
       clearInterval(timer);
       if (es) es.close();
     };

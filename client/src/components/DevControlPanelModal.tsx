@@ -21,8 +21,6 @@ import {
   XCircle,
   Factory,
   Send,
-  Eye,
-  EyeOff,
   Pencil,
 } from 'lucide-react';
 import { api, formatDateTime } from '../api';
@@ -74,7 +72,6 @@ export function DevControlPanelModal({
   const [passwordTargetId, setPasswordTargetId] = useState<string | null>(null);
   const [newPasswordValue, setNewPasswordValue] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
-  const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
   const [emailTargetId, setEmailTargetId] = useState<string | null>(null);
   const [editUserForm, setEditUserForm] = useState({ name: '', email: '', company_name: '' });
   const [savingEmail, setSavingEmail] = useState(false);
@@ -771,7 +768,6 @@ export function DevControlPanelModal({
                     const isSelf = u.id === currentUser?.id;
                     const isEditingPass = passwordTargetId === u.id;
                     const isEditingEmail = emailTargetId === u.id;
-                    const isPassVisible = Boolean(visiblePasswords[u.id]);
 
                     return (
                       <div
@@ -861,20 +857,7 @@ export function DevControlPanelModal({
                           </div>
                         )}
 
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 text-[11px]">
-                            <span className="text-[#4D4D4D] dark:text-[#A7C4AE]">Senha:</span>
-                            <span className="font-mono text-[#1A1A1A] dark:text-[#F2F7F3]">
-                              {isPassVisible ? u.password_plain || 'Não registrada' : '••••••••'}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setVisiblePasswords((prev) => ({ ...prev, [u.id]: !prev[u.id] }))}
-                              className="p-1 rounded text-[#4D4D4D] dark:text-[#A7C4AE]"
-                            >
-                              {isPassVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                            </button>
-                          </div>
+                        <div className="flex items-center justify-end gap-2">
                           <span className="text-[11px] font-bold text-[#009C3B] dark:text-[#99F90C]">
                             {u.active ? 'Ativo' : 'Inativo'}
                           </span>
@@ -969,7 +952,6 @@ export function DevControlPanelModal({
                         const isSelf = u.id === currentUser?.id;
                         const isEditingPass = passwordTargetId === u.id;
                         const isEditingEmail = emailTargetId === u.id;
-                        const isPassVisible = Boolean(visiblePasswords[u.id]);
 
                         return (
                           <tr key={u.id} className="hover:bg-[#F5F5F5]/60 dark:hover:bg-[#142E19]/70 transition-colors">
@@ -1039,31 +1021,6 @@ export function DevControlPanelModal({
                                   </button>
                                 </div>
                               )}
-                              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">
-                                <span>Senha:</span>
-                                <span className="font-mono text-[11px] text-[#1A1A1A] dark:text-[#F2F7F3]">
-                                  {isPassVisible
-                                    ? u.password_plain || 'Não registrada (redefina)'
-                                    : '••••••••'}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setVisiblePasswords((prev) => ({
-                                      ...prev,
-                                      [u.id]: !prev[u.id],
-                                    }))
-                                  }
-                                  className="p-0.5 rounded hover:bg-slate-200 dark:hover:bg-[#1a3a21] text-[#4D4D4D] dark:text-[#A7C4AE] cursor-pointer"
-                                  title={isPassVisible ? 'Ocultar senha' : 'Visualizar senha'}
-                                >
-                                  {isPassVisible ? (
-                                    <EyeOff className="w-3.5 h-3.5" />
-                                  ) : (
-                                    <Eye className="w-3.5 h-3.5" />
-                                  )}
-                                </button>
-                              </div>
                             </td>
                             <td className="py-3 px-4 text-[#4D4D4D] dark:text-[#A7C4AE]">{u.company_name}</td>
                             <td className="py-3 px-4">

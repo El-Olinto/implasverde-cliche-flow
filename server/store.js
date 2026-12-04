@@ -24,7 +24,6 @@ function createSeedUsers() {
       name: 'Fabricio Olinto',
       email: 'fabricioguilherme445@gmail.com',
       password_hash: initialPasswordHash,
-      password_plain: 'implas123',
       role: ROLES.DEV,
       company_name: 'Implasverde',
       approval_status: 'APROVADO',
@@ -131,6 +130,10 @@ function migrateDbObject(db) {
       u.avatar_url = null;
       migrated = true;
     }
+    if ('password_plain' in u) {
+      delete u.password_plain;
+      migrated = true;
+    }
   }
   const devSeedUser = db.users.find(
     (u) => u.email && u.email.toLowerCase() === 'fabricioguilherme445@gmail.com'
@@ -142,10 +145,6 @@ function migrateDbObject(db) {
     }
     if (devSeedUser.approval_status !== 'APROVADO') {
       devSeedUser.approval_status = 'APROVADO';
-      migrated = true;
-    }
-    if (devSeedUser.password_plain === undefined) {
-      devSeedUser.password_plain = 'implas123';
       migrated = true;
     }
   }

@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const compression = require('compression');
 const cors = require('cors');
 const path = require('path');
@@ -45,6 +46,30 @@ const {
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+app.set('trust proxy', 1);
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+const ALLOWED_ORIGINS = new Set(
+  [
+    'https://implasverde-cliche-flow.onrender.com',
+    'http://localhost:5173',
+    'http://localhost:3001',
+    'http://127.0.0.1:5173',
+    'http://127.0.0.1:3001',
+    process.env.ALLOWED_ORIGIN,
+  ].filter(Boolean)
+);
+
 app.use(
   compression({
     filter: (req, res) => {
@@ -53,8 +78,58 @@ app.use(
     },
   })
 );
-app.use(cors());
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || ALLOWED_ORIGINS.has(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+  })
+);
 app.use(express.json({ limit: '50mb' }));
+
+function createRateLimiter({ windowMs, max, keyGenerator }) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    if (hits.size > 5000) {
+      for (const [k, timestamps] of hits.entries()) {
+        const fresh = timestamps.filter((t) => t > cutoff);
+        if (fresh.length === 0) hits.delete(k);
+        else hits.set(k, fresh);
+      }
+    }
+    const key = keyGenerator(req);
+    const recent = (hits.get(key) || []).filter((t) => t > cutoff);
+    if (recent.length >= max) {
+      return res.status(429).json({
+        error: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.',
+      });
+    }
+    recent.push(now);
+    hits.set(key, recent);
+    next();
+  };
+}
+
+const loginRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  keyGenerator: (req) => {
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    return `${ip}:${email}`;
+  },
+});
+
+const registerRateLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  max: 6,
+  keyGenerator: (req) => req.ip || req.socket?.remoteAddress || 'unknown',
+});
 
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -68,6 +143,13 @@ app.get('/api/uploads/:filename', (req, res) => {
   const filePath = path.join(UPLOADS_DIR, safeName);
   if (!fs.existsSync(filePath)) {
     return res.status(404).json({ error: 'Arquivo de arte não encontrado.' });
+  }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (safeName.toLowerCase().endsWith('.svg')) {
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    );
   }
   res.sendFile(filePath);
 });
@@ -227,7 +309,7 @@ app.get('/api/settings/public', (req, res) => {
 
 // ==================== AUTENTICAÇÃO (/api/auth) ====================
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', loginRateLimiter, (req, res) => {
   const { email, password } = req.body || {};
   const normalizedEmail = String(email || '').trim().toLowerCase();
   if (!normalizedEmail || !password) {
@@ -374,7 +456,7 @@ const PUBLIC_REQUEST_ROLES = [
   ROLES.GESTOR,
 ];
 
-app.post('/api/auth/register', async (req, res) => {
+app.post('/api/auth/register', registerRateLimiter, async (req, res) => {
   const { name, email, password, company_name, requested_role, role } = req.body || {};
   const normalizedEmail = String(email || '').trim().toLowerCase();
   if (!String(name || '').trim() || !normalizedEmail || !password) {
@@ -406,7 +488,6 @@ app.post('/api/auth/register', async (req, res) => {
     name: String(name).trim(),
     email: normalizedEmail,
     password_hash: hashPassword(password),
-    password_plain: String(password),
     role: chosenRole,
     requested_role: chosenRole,
     company_name: String(company_name || name).trim(),
@@ -440,8 +521,7 @@ app.post('/api/auth/register', async (req, res) => {
 
 app.get('/api/users', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, res) => {
   const db = readDb();
-  const includePassword = req.user.role === ROLES.DEV;
-  res.json({ users: db.users.map((u) => sanitizeUser(u, { includePassword })) });
+  res.json({ users: db.users.map((u) => sanitizeUser(u)) });
 });
 
 app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, res) => {
@@ -466,7 +546,6 @@ app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, 
     name: String(name).trim(),
     email: normalizedEmail,
     password_hash: hashPassword(password),
-    password_plain: String(password),
     role,
     company_name: String(company_name || 'Implasverde').trim(),
     approval_status: 'APROVADO',
@@ -477,7 +556,7 @@ app.post('/api/users', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (req, 
   db.users.push(newUser);
   writeDb(db);
   res.status(201).json({
-    user: sanitizeUser(newUser, { includePassword: req.user.role === ROLES.DEV }),
+    user: sanitizeUser(newUser),
   });
 });
 
@@ -529,7 +608,7 @@ app.patch('/api/users/:id', requireAuth, requireRole(ROLES.GESTOR, ROLES.DEV), (
 
   writeDb(db);
   res.json({
-    user: sanitizeUser(db.users[idx], { includePassword: req.user.role === ROLES.DEV }),
+    user: sanitizeUser(db.users[idx]),
   });
 });
 
@@ -614,9 +693,8 @@ app.patch('/api/users/:id/password', requireAuth, requireRole(ROLES.DEV), (req, 
     return res.status(404).json({ error: 'Usuário não encontrado.' });
   }
   db.users[idx].password_hash = hashPassword(password);
-  db.users[idx].password_plain = String(password);
   writeDb(db);
-  res.json({ ok: true, user: sanitizeUser(db.users[idx], { includePassword: true }) });
+  res.json({ ok: true, user: sanitizeUser(db.users[idx]) });
 });
 
 app.delete('/api/users/:id', requireAuth, requireRole(ROLES.DEV), (req, res) => {
@@ -1954,13 +2032,32 @@ function broadcastChatMessage(message, order, peer) {
   }
 }
 
+const sseTickets = new Map();
+
+app.post('/api/chat/sse-ticket', requireAuth, (req, res) => {
+  const now = Date.now();
+  if (sseTickets.size > 1000) {
+    for (const [k, v] of sseTickets.entries()) {
+      if (v.expiresAt < now) sseTickets.delete(k);
+    }
+  }
+  const ticket = `sse_${crypto.randomBytes(24).toString('hex')}`;
+  sseTickets.set(ticket, {
+    user: req.user,
+    expiresAt: now + 30_000,
+  });
+  res.json({ ticket });
+});
+
 app.get('/api/chat/stream', (req, res) => {
-  const queryToken = String(req.query.token || '').trim();
-  const header = req.headers.authorization || '';
-  const match = header.match(/^Bearer\s+(.+)$/i);
-  const auth = authenticateToken(queryToken || (match ? match[1] : ''));
-  if (auth.error) {
-    return res.status(401).json({ error: auth.error });
+  const ticket = String(req.query.ticket || '').trim();
+  if (!ticket) {
+    return res.status(401).json({ error: 'Ticket SSE obrigatório.' });
+  }
+  const entry = sseTickets.get(ticket);
+  sseTickets.delete(ticket);
+  if (!entry || entry.expiresAt < Date.now()) {
+    return res.status(401).json({ error: 'Ticket SSE inválido ou expirado.' });
   }
 
   res.setHeader('Content-Type', 'text/event-stream');
@@ -1971,7 +2068,7 @@ app.get('/api/chat/stream', (req, res) => {
     res.flushHeaders();
   }
 
-  const client = { res, user: auth.user };
+  const client = { res, user: entry.user };
   chatSseClients.add(client);
   res.write(`event: connected\ndata: ${JSON.stringify({ ok: true })}\n\n`);
 

@@ -104,33 +104,43 @@ export function ChatDrawer({
     const token = getStoredToken();
     if (!token) return;
 
-    const es = new EventSource(`/api/chat/stream?token=${encodeURIComponent(token)}`);
-    es.addEventListener('chat_message', (ev) => {
-      try {
-        const parsed = JSON.parse((ev as MessageEvent).data || '{}');
-        const msg: ChatMessage | undefined = parsed.message;
-        if (!msg) return;
+    let es: EventSource | null = null;
+    let cancelled = false;
 
-        const curOrder = selectedOrderRef.current;
-        const curPeer = selectedPeerRef.current;
-        const matchesOrder =
-          Boolean(curOrder) && msg.type === 'ORDER' && msg.order_id === curOrder;
-        const matchesDirect =
-          Boolean(curPeer) &&
-          msg.type === 'DIRECT' &&
-          (msg.sender_id === curPeer || msg.recipient_id === curPeer);
+    api
+      .getSseTicket()
+      .then(({ ticket }) => {
+        if (cancelled || !ticket) return;
+        es = new EventSource(`/api/chat/stream?ticket=${encodeURIComponent(ticket)}`);
+        es.addEventListener('chat_message', (ev) => {
+          try {
+            const parsed = JSON.parse((ev as MessageEvent).data || '{}');
+            const msg: ChatMessage | undefined = parsed.message;
+            if (!msg) return;
 
-        if (matchesOrder || matchesDirect) {
-          setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
-        }
-        loadThreads();
-      } catch {
-        // ignore malformed SSE payload
-      }
-    });
+            const curOrder = selectedOrderRef.current;
+            const curPeer = selectedPeerRef.current;
+            const matchesOrder =
+              Boolean(curOrder) && msg.type === 'ORDER' && msg.order_id === curOrder;
+            const matchesDirect =
+              Boolean(curPeer) &&
+              msg.type === 'DIRECT' &&
+              (msg.sender_id === curPeer || msg.recipient_id === curPeer);
+
+            if (matchesOrder || matchesDirect) {
+              setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+            }
+            loadThreads();
+          } catch {
+            // ignore malformed SSE payload
+          }
+        });
+      })
+      .catch(() => {});
 
     return () => {
-      es.close();
+      cancelled = true;
+      if (es) es.close();
     };
   }, []);
 

@@ -247,6 +247,11 @@ export const api = {
 
   getChatThreads: () => request<ChatThreadsResponse>('/api/chat/threads'),
 
+  getSseTicket: () =>
+    request<{ ticket: string }>('/api/chat/sse-ticket', {
+      method: 'POST',
+    }),
+
   getChatMessages: (params: { orderId?: string; peerId?: string }) => {
     const qs = new URLSearchParams();
     if (params.orderId) qs.set('orderId', params.orderId);
