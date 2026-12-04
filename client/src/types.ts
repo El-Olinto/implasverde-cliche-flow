@@ -264,6 +264,14 @@ export interface SmtpSettings {
   clear_password?: boolean;
   from_name: string;
   from_email: string;
+  https_provider?: string;
+  https_webhook_url?: string;
+  https_api_key?: string;
+  has_https_api_key?: boolean;
+  clear_https_api_key?: boolean;
+  https_secret?: string;
+  has_https_secret?: boolean;
+  transport_mode?: string | null;
 }
 
 export interface SiteSettings {

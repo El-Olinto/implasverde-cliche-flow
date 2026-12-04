@@ -3,7 +3,18 @@ const compression = require('compression');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
-const { readDb, writeDb, generateToken, generateNextCode, generateNextClicheCode, generateNextClientCode, UPLOADS_DIR } = require('./store');
+const {
+  initDb,
+  flushDb,
+  getStorageInfo,
+  readDb,
+  writeDb,
+  generateToken,
+  generateNextCode,
+  generateNextClicheCode,
+  generateNextClientCode,
+  UPLOADS_DIR,
+} = require('./store');
 const {
   STATUSES,
   STATUS_META,
@@ -194,7 +205,13 @@ app.get('/api/assets/:name', (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, service: 'implasverde-cliche-flow', version: '7.0.0', timestamp: new Date().toISOString() });
+  res.json({
+    ok: true,
+    service: 'implasverde-cliche-flow',
+    version: '7.0.0',
+    storage: getStorageInfo(),
+    timestamp: new Date().toISOString(),
+  });
 });
 
 app.get('/api/settings/public', (req, res) => {
@@ -653,6 +670,7 @@ app.get('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) => 
     settings: sanitizeSettingsForClient(db.settings),
     smtp_configured: Boolean(smtpCfg),
     smtp_host: smtpCfg ? smtpCfg.host : (db.settings?.smtp?.host || process.env.SMTP_HOST || null),
+    storage: getStorageInfo(),
   });
 });
 
@@ -728,6 +746,22 @@ app.patch('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) =
     if (smtp.from_email !== undefined) {
       nextSmtp.from_email = String(smtp.from_email || '').trim();
     }
+    if (smtp.https_provider !== undefined) {
+      nextSmtp.https_provider = String(smtp.https_provider || '').trim().toLowerCase();
+    }
+    if (smtp.https_webhook_url !== undefined) {
+      nextSmtp.https_webhook_url = String(smtp.https_webhook_url || '').trim();
+    }
+    if (smtp.https_api_key !== undefined && String(smtp.https_api_key).trim() !== '') {
+      nextSmtp.https_api_key = String(smtp.https_api_key).trim();
+    } else if (smtp.clear_https_api_key === true) {
+      nextSmtp.https_api_key = '';
+    }
+    if (smtp.https_secret !== undefined && String(smtp.https_secret).trim() !== '') {
+      nextSmtp.https_secret = String(smtp.https_secret).trim();
+    } else if (smtp.clear_https_secret === true) {
+      nextSmtp.https_secret = '';
+    }
     current.smtp = nextSmtp;
   }
 
@@ -738,6 +772,7 @@ app.patch('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) =
     settings: sanitizeSettingsForClient(db.settings),
     smtp_configured: Boolean(smtpCfg),
     smtp_host: smtpCfg ? smtpCfg.host : (db.settings?.smtp?.host || process.env.SMTP_HOST || null),
+    storage: getStorageInfo(),
   });
 });
 
@@ -2219,6 +2254,22 @@ if (fs.existsSync(clientDist)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`[Implasverde API] Rodando em http://localhost:${PORT}`);
-});
+initDb()
+  .then(() => {
+    const server = app.listen(PORT, () => {
+      console.log(`[Implasverde API] Rodando em http://localhost:${PORT} (storage: ${getStorageInfo().mode})`);
+    });
+
+    const shutdown = async () => {
+      server.close(async () => {
+        await flushDb();
+        process.exit(0);
+      });
+    };
+    process.on('SIGTERM', shutdown);
+    process.on('SIGINT', shutdown);
+  })
+  .catch((err) => {
+    console.error('[Implasverde API] Erro fatal ao inicializar banco:', err);
+    process.exit(1);
+  });

@@ -100,6 +100,8 @@ export function DevControlPanelModal({
     configured: false,
     host: null,
   });
+  const [storageInfo, setStorageInfo] = useState<{ mode: string; postgres_connected: boolean } | null>(null);
+  const [copiedScript, setCopiedScript] = useState(false);
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
   const [testEmailTo, setTestEmailTo] = useState(currentUser?.email || '');
@@ -154,9 +156,19 @@ export function DevControlPanelModal({
           pass: '',
           from_name: res.settings.smtp?.from_name || res.settings.smtp_from_name || 'Implasverde Clichê Flow',
           from_email: res.settings.smtp?.from_email || '',
+          https_provider: res.settings.smtp?.https_provider || '',
+          https_webhook_url: res.settings.smtp?.https_webhook_url || '',
+          https_api_key: '',
+          has_https_api_key: Boolean(res.settings.smtp?.has_https_api_key),
+          https_secret: '',
+          has_https_secret: Boolean(res.settings.smtp?.has_https_secret),
+          transport_mode: res.settings.smtp?.transport_mode || null,
         },
       });
       setSmtpInfo({ configured: res.smtp_configured, host: res.smtp_host });
+      if ((res as any).storage) {
+        setStorageInfo((res as any).storage);
+      }
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar configurações.');
     } finally {
@@ -372,8 +384,18 @@ export function DevControlPanelModal({
           pass: '',
           from_name: res.settings.smtp?.from_name || res.settings.smtp_from_name || 'Implasverde Clichê Flow',
           from_email: res.settings.smtp?.from_email || '',
+          https_provider: res.settings.smtp?.https_provider || '',
+          https_webhook_url: res.settings.smtp?.https_webhook_url || '',
+          https_api_key: '',
+          has_https_api_key: Boolean(res.settings.smtp?.has_https_api_key),
+          https_secret: '',
+          has_https_secret: Boolean(res.settings.smtp?.has_https_secret),
+          transport_mode: res.settings.smtp?.transport_mode || null,
         },
       });
+      if ((res as any).storage) {
+        setStorageInfo((res as any).storage);
+      }
       if (res.smtp_configured !== undefined) {
         setSmtpInfo({ configured: res.smtp_configured, host: res.smtp_host ?? null });
       }
@@ -1234,24 +1256,129 @@ export function DevControlPanelModal({
                         <Mail className="w-5 h-5 text-[#009C3B] dark:text-[#99F90C]" />
                         <div>
                           <div className="text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">
-                            Configuração de E-mail Real (SMTP / Nodemailer)
+                            Configuração de E-mail Real (HTTPS ou SMTP)
                           </div>
                           <div className="text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">
                             {smtpInfo.configured
                               ? `Configurado (${smtpInfo.host})`
-                              : 'Modo Simulado (preencha Host, Usuário e Senha abaixo para envio real)'}
+                              : 'Modo Simulado (configure HTTPS ou SMTP abaixo para envio real)'}
                           </div>
                         </div>
                       </div>
-                      <span
-                        className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
-                          smtpInfo.configured
-                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
-                            : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
-                        }`}
-                      >
-                        {smtpInfo.configured ? 'SMTP Ativo' : 'Simulado'}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {storageInfo && (
+                          <span
+                            className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
+                              storageInfo.postgres_connected
+                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                                : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                            }`}
+                          >
+                            {storageInfo.postgres_connected ? 'PostgreSQL Ativo' : 'JSON Local'}
+                          </span>
+                        )}
+                        <span
+                          className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
+                            smtpInfo.configured
+                              ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                              : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                          }`}
+                        >
+                          {smtpInfo.configured ? 'Envio Ativo' : 'Simulado'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Envio via HTTPS (Porta 443 - funciona no Render Free) */}
+                    <div className="p-3 rounded-2xl bg-[#F5F9F5] dark:bg-[#142E19]/70 border border-[#009C3B]/25 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C]">
+                          Envio via HTTPS (Recomendado para Render Gratuito)
+                        </div>
+                        {settingsForm.smtp?.https_provider === 'apps_script' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const code = `function doPost(e) {\n  var d = JSON.parse(e.postData.contents);\n  GmailApp.sendEmail(d.to, d.subject, d.text || '', {\n    name: d.from_name || 'Implasverde Clichê Flow',\n    htmlBody: d.html || undefined\n  });\n  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);\n}`;
+                              navigator.clipboard?.writeText(code);
+                              setCopiedScript(true);
+                              setTimeout(() => setCopiedScript(false), 2500);
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-[#009C3B] text-white text-[10px] font-bold cursor-pointer hover:bg-[#008230]"
+                          >
+                            {copiedScript ? 'Código Copiado!' : 'Copiar Código Apps Script'}
+                          </button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-[#4D4D4D] dark:text-[#A7C4AE] mb-1">
+                            Provedor HTTPS (Porta 443)
+                          </label>
+                          <select
+                            value={settingsForm.smtp?.https_provider || ''}
+                            onChange={(e) =>
+                              setSettingsForm({
+                                ...settingsForm,
+                                smtp: { ...(settingsForm.smtp as any), https_provider: e.target.value },
+                              })
+                            }
+                            className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#102514] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                          >
+                            <option value="">Usar apenas SMTP tradicional</option>
+                            <option value="apps_script">Google Apps Script (Grátis via Gmail)</option>
+                            <option value="brevo">Brevo API (Grátis 300/dia)</option>
+                            <option value="resend">Resend API (Grátis 3.000/mês)</option>
+                          </select>
+                        </div>
+                        {settingsForm.smtp?.https_provider === 'apps_script' ? (
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#4D4D4D] dark:text-[#A7C4AE] mb-1">
+                              URL do Web App (script.google.com)
+                            </label>
+                            <input
+                              value={settingsForm.smtp?.https_webhook_url || ''}
+                              onChange={(e) =>
+                                setSettingsForm({
+                                  ...settingsForm,
+                                  smtp: { ...(settingsForm.smtp as any), https_webhook_url: e.target.value },
+                                })
+                              }
+                              placeholder="https://script.google.com/macros/s/.../exec"
+                              className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#102514] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                            />
+                          </div>
+                        ) : settingsForm.smtp?.https_provider ? (
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#4D4D4D] dark:text-[#A7C4AE] mb-1">
+                              API Key HTTPS{' '}
+                              {settingsForm.smtp?.has_https_api_key && (
+                                <span className="text-emerald-600 dark:text-[#99F90C]">(salva)</span>
+                              )}
+                            </label>
+                            <input
+                              type="password"
+                              value={settingsForm.smtp?.https_api_key || ''}
+                              onChange={(e) =>
+                                setSettingsForm({
+                                  ...settingsForm,
+                                  smtp: { ...(settingsForm.smtp as any), https_api_key: e.target.value },
+                                })
+                              }
+                              placeholder={
+                                settingsForm.smtp?.has_https_api_key
+                                  ? '•••••••• (deixe vazio para manter)'
+                                  : 'Cole sua API Key aqui'
+                              }
+                              className="w-full px-3.5 py-2 rounded-full bg-white dark:bg-[#102514] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                            />
+                          </div>
+                        ) : (
+                          <div className="flex items-center text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">
+                            No Render gratuito, portas SMTP (587/465) sofrem timeout. Escolha Google Apps Script ou Brevo para enviar via HTTPS.
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

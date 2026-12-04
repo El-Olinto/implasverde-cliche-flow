@@ -1,12 +1,19 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { Pool } = require('pg');
 const { STATUSES } = require('./workflow');
 const { ROLES, hashPassword } = require('./auth');
 
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
+
+let pgPool = null;
+let memoryDb = null;
+let pgWriteQueue = Promise.resolve();
+let storageMode = 'json_file';
+let lastPgError = null;
 
 function createSeedUsers() {
   const now = new Date().toISOString();
@@ -38,6 +45,10 @@ function createDefaultSmtpSettings() {
     pass: '',
     from_name: 'Implasverde Clichê Flow',
     from_email: '',
+    https_provider: '',
+    https_webhook_url: '',
+    https_api_key: '',
+    https_secret: '',
   };
 }
 
@@ -70,14 +81,27 @@ function ensureDb() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(DB_PATH)) {
-    writeDb(createSeedData());
+    writeLocalFile(createSeedData());
   }
 }
 
 function readDb() {
-  ensureDb();
-  const raw = fs.readFileSync(DB_PATH, 'utf8');
-  const db = JSON.parse(raw);
+  let db;
+  if (memoryDb) {
+    db = JSON.parse(JSON.stringify(memoryDb));
+  } else {
+    ensureDb();
+    const raw = fs.readFileSync(DB_PATH, 'utf8');
+    db = JSON.parse(raw);
+  }
+  const migrated = migrateDbObject(db);
+  if (migrated) {
+    writeDb(db);
+  }
+  return db;
+}
+
+function migrateDbObject(db) {
   let migrated = false;
 
   if (!Array.isArray(db.users) || db.users.length === 0) {
@@ -197,19 +221,123 @@ function readDb() {
       migrated = true;
     }
   }
-  if (migrated) {
-    writeDb(db);
-  }
-  return db;
+  return migrated;
 }
 
-function writeDb(data) {
+function writeLocalFile(data) {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   const tmpPath = `${DB_PATH}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
   fs.renameSync(tmpPath, DB_PATH);
+}
+
+function writeDb(data) {
+  const snapshot = JSON.parse(JSON.stringify(data));
+  if (pgPool) {
+    memoryDb = snapshot;
+    pgWriteQueue = pgWriteQueue
+      .then(() =>
+        pgPool.query(
+          `INSERT INTO app_state (id, data, updated_at)
+           VALUES ('main', $1::jsonb, NOW())
+           ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+          [JSON.stringify(snapshot)]
+        )
+      )
+      .then(() => {
+        lastPgError = null;
+      })
+      .catch((err) => {
+        lastPgError = err.message || 'Erro ao salvar no PostgreSQL';
+        console.error('[Store PG Erro]', lastPgError);
+      });
+  }
+  try {
+    writeLocalFile(snapshot);
+  } catch (err) {
+    if (!pgPool) throw err;
+    console.warn('[Store Local Cache Aviso]', err.message);
+  }
+}
+
+async function initDb() {
+  const databaseUrl = String(process.env.DATABASE_URL || '').trim();
+  if (!databaseUrl) {
+    storageMode = 'json_file';
+    ensureDb();
+    console.log('[Store] Modo arquivo local (server/data/db.json). Defina DATABASE_URL para persistência em PostgreSQL.');
+    return;
+  }
+
+  try {
+    const useSsl = process.env.DATABASE_SSL !== 'false';
+    pgPool = new Pool({
+      connectionString: databaseUrl,
+      ssl: useSsl ? { rejectUnauthorized: false } : false,
+      max: 5,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000,
+    });
+
+    await pgPool.query(`
+      CREATE TABLE IF NOT EXISTS app_state (
+        id TEXT PRIMARY KEY,
+        data JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+
+    const res = await pgPool.query(`SELECT data FROM app_state WHERE id = 'main' LIMIT 1`);
+    if (res.rows.length > 0 && res.rows[0].data) {
+      const loaded = res.rows[0].data;
+      migrateDbObject(loaded);
+      memoryDb = loaded;
+      writeLocalFile(loaded);
+      console.log(`[Store] PostgreSQL conectado! Estado carregado (${loaded.users?.length || 0} usuários, ${loaded.orders?.length || 0} pedidos).`);
+    } else {
+      ensureDb();
+      const seedRaw = fs.readFileSync(DB_PATH, 'utf8');
+      const initial = JSON.parse(seedRaw);
+      migrateDbObject(initial);
+      memoryDb = initial;
+      await pgPool.query(
+        `INSERT INTO app_state (id, data, updated_at) VALUES ('main', $1::jsonb, NOW())
+         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [JSON.stringify(initial)]
+      );
+      console.log('[Store] PostgreSQL conectado! Banco inicializado com dados atuais.');
+    }
+    storageMode = 'postgres';
+    lastPgError = null;
+  } catch (err) {
+    lastPgError = err.message || 'Falha ao conectar no PostgreSQL';
+    console.error('[Store PG Erro Init]', lastPgError);
+    pgPool = null;
+    memoryDb = null;
+    storageMode = 'json_file';
+    ensureDb();
+  }
+}
+
+async function flushDb() {
+  if (pgPool) {
+    try {
+      await pgWriteQueue;
+      await pgPool.end();
+    } catch {
+      // ignore on shutdown
+    }
+  }
+}
+
+function getStorageInfo() {
+  return {
+    mode: storageMode,
+    postgres_connected: storageMode === 'postgres' && Boolean(pgPool),
+    last_error: lastPgError,
+  };
 }
 
 function generateToken(prefix) {
@@ -254,6 +382,9 @@ function generateNextClientCode(clients) {
 }
 
 module.exports = {
+  initDb,
+  flushDb,
+  getStorageInfo,
   readDb,
   writeDb,
   generateToken,
