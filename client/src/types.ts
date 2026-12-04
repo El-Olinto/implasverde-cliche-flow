@@ -205,6 +205,7 @@ export interface ChatMessage {
   sender_id: string;
   sender_name: string;
   sender_role: Role;
+  sender_avatar_url?: string | null;
   recipient_id: string | null;
   text: string;
   read_by: string[];

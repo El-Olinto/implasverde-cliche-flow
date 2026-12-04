@@ -358,10 +358,21 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 ) : (
                   chatMessages.map((m) => {
                     const isMe = m.sender_id === user?.id;
+                    const avatarUrl = isMe ? user?.avatar_url : m.sender_avatar_url;
+                    const initials = (m.sender_name || 'U').trim().slice(0, 2).toUpperCase();
                     return (
-                      <div key={m.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+                      <div key={m.id} className={`flex items-end gap-2 ${isMe ? 'justify-end' : 'justify-start'}`}>
+                        {!isMe && (
+                          <div className="w-7 h-7 rounded-full border border-[#009C3B]/30 dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] flex items-center justify-center shrink-0 overflow-hidden text-[10px] font-extrabold text-[#0E3801] dark:text-[#99F90C]">
+                            {avatarUrl ? (
+                              <img src={avatarUrl} alt={m.sender_name} className="w-full h-full object-cover" />
+                            ) : (
+                              <span>{initials}</span>
+                            )}
+                          </div>
+                        )}
                         <div
-                          className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
+                          className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
                             isMe
                               ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white rounded-br-xs'
                               : 'bg-white dark:bg-[#0F2414] text-[#1A1A1A] dark:text-[#F2F7F3] border border-[#E6E6E6] dark:border-[#1D3B24] rounded-bl-xs'

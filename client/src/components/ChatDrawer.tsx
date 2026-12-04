@@ -25,6 +25,21 @@ interface ChatDrawerProps {
   initialOrderId?: string;
 }
 
+function ChatAvatar({ name, avatarUrl, size = 'sm' }: { name?: string | null; avatarUrl?: string | null; size?: 'xs' | 'sm' | 'md' }) {
+  const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
+  const initials = parts.length === 0 ? 'U' : parts.length === 1 ? parts[0].slice(0, 2).toUpperCase() : `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  const sizeCls = size === 'xs' ? 'w-7 h-7 text-[10px]' : size === 'md' ? 'w-9 h-9 text-xs' : 'w-8 h-8 text-[11px]';
+  return (
+    <div className={`${sizeCls} rounded-full border border-[#009C3B]/30 dark:border-[#1D3B24] bg-emerald-50 dark:bg-[#08140B] flex items-center justify-center shrink-0 overflow-hidden font-extrabold text-[#0E3801] dark:text-[#99F90C]`}>
+      {avatarUrl ? (
+        <img src={avatarUrl} alt={name || 'Avatar'} className="w-full h-full object-cover" />
+      ) : (
+        <span>{initials}</span>
+      )}
+    </div>
+  );
+}
+
 export function ChatDrawer({
   onClose,
   onUnreadChange,
@@ -335,28 +350,34 @@ export function ChatDrawer({
                         setSelectedPeerId(t.peer.id);
                         setNotice('');
                       }}
-                      className={`w-full text-left p-3.5 hover:bg-[#F5F5F5] dark:hover:bg-[#132D19] transition-colors cursor-pointer ${
+                      className={`w-full text-left p-3.5 hover:bg-[#F5F5F5] dark:hover:bg-[#132D19] transition-colors cursor-pointer flex items-start gap-2.5 ${
                         active ? 'bg-emerald-50 dark:bg-[#132D19] border-l-4 border-[#009C3B] dark:border-[#99F90C]' : ''
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] truncate inline-flex items-center gap-1">
-                          {t.pinned && <Pin className="w-3 h-3 text-[#009C3B] dark:text-[#99F90C] shrink-0" />}
-                          {t.peer.name}
-                        </span>
-                        {t.unread_count > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-[10px] font-extrabold">
-                            {t.unread_count}
+                      <ChatAvatar name={t.peer.name} avatarUrl={t.peer.avatar_url} size="md" />
+                      {activePeer && (
+                    <ChatAvatar name={activePeer.peer.name} avatarUrl={activePeer.peer.avatar_url} size="md" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] truncate inline-flex items-center gap-1">
+                            {t.pinned && <Pin className="w-3 h-3 text-[#009C3B] dark:text-[#99F90C] shrink-0" />}
+                            {t.peer.name}
                           </span>
-                        )}
-                      </div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#009C3B] dark:text-[#99F90C]">
-                        {t.peer.role} • {t.peer.company_name}
-                      </div>
-                      <div className="text-[11px] text-[#4D4D4D] dark:text-[#9DB8A3] truncate mt-1">
-                        {t.last_message
-                          ? t.last_message.text
-                          : 'Iniciar conversa direta'}
+                          {t.unread_count > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-[10px] font-extrabold">
+                              {t.unread_count}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#009C3B] dark:text-[#99F90C]">
+                          {t.peer.role} • {t.peer.company_name}
+                        </div>
+                        <div className="text-[11px] text-[#4D4D4D] dark:text-[#9DB8A3] truncate mt-1">
+                          {t.last_message
+                            ? t.last_message.text
+                            : 'Iniciar conversa direta'}
+                        </div>
                       </div>
                     </button>
                   );
@@ -395,6 +416,9 @@ export function ChatDrawer({
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
+                  {activePeer && (
+                    <ChatAvatar name={activePeer.peer.name} avatarUrl={activePeer.peer.avatar_url} size="md" />
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] truncate">
                       {activeOrder
@@ -465,15 +489,17 @@ export function ChatDrawer({
                   ) : (
                     messages.map((m) => {
                       const isMe = m.sender_id === user?.id;
+                      const msgAvatar = isMe ? user?.avatar_url : (m.sender_avatar_url || activePeer?.peer.avatar_url);
                       return (
                         <div
                           key={m.id}
-                          className={`flex flex-col ${
-                            isMe ? 'items-end' : 'items-start'
+                          className={`flex items-end gap-2 ${
+                            isMe ? 'justify-end' : 'justify-start'
                           }`}
                         >
+                          {!isMe && <ChatAvatar name={m.sender_name} avatarUrl={msgAvatar} size="xs" />}
                           <div
-                            className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
+                            className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
                               isMe
                                 ? 'bg-[#009C3B] dark:bg-[#00A63C] text-white rounded-br-xs'
                                 : 'bg-white dark:bg-[#0F2414] text-[#1A1A1A] dark:text-[#F2F7F3] border border-[#E6E6E6] dark:border-[#1D3B24] rounded-bl-xs'

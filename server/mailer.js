@@ -136,8 +136,14 @@ async function sendNotificationEmail({
     logEntry.status = 'enviado_smtp';
     console.log(`[Mailer SMTP] E-mail enviado para ${logEntry.to}`);
   } catch (err) {
+    const rawMsg = err.message || 'Falha ao enviar e-mail via SMTP';
+    if (/534-5\.7\.9|Application-specific password|InvalidSecondFactor/i.test(rawMsg)) {
+      logEntry.error =
+        'O Gmail recusou a senha normal da conta (534-5.7.9). Gere uma Senha de App de 16 caracteres em myaccount.google.com/apppasswords e use-a no campo Senha SMTP.';
+    } else {
+      logEntry.error = rawMsg;
+    }
     logEntry.status = 'erro_smtp';
-    logEntry.error = err.message || 'Falha ao enviar e-mail via SMTP';
     console.error(`[Mailer Erro] ${logEntry.error}`);
   }
 

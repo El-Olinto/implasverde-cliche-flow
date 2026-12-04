@@ -76,7 +76,7 @@ export function DevControlPanelModal({
   const [savingPassword, setSavingPassword] = useState(false);
   const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
   const [emailTargetId, setEmailTargetId] = useState<string | null>(null);
-  const [newEmailValue, setNewEmailValue] = useState('');
+  const [editUserForm, setEditUserForm] = useState({ name: '', email: '', company_name: '' });
   const [savingEmail, setSavingEmail] = useState(false);
 
   // Tab 2: Site Settings & SMTP
@@ -264,23 +264,29 @@ export function DevControlPanelModal({
     }
   }
 
-  async function handleSaveEmail(userId: string) {
+  async function handleSaveUserProfile(userId: string) {
     clearFeedback();
-    const trimmed = newEmailValue.trim();
-    if (!trimmed) {
-      setError('Informe um e-mail válido.');
+    const trimmedName = editUserForm.name.trim();
+    const trimmedEmail = editUserForm.email.trim();
+    const trimmedCompany = editUserForm.company_name.trim();
+    if (!trimmedName || !trimmedEmail) {
+      setError('Informe nome e e-mail válidos.');
       return;
     }
     setSavingEmail(true);
     try {
-      await api.updateUser(userId, { email: trimmed });
+      await api.updateUser(userId, {
+        name: trimmedName,
+        email: trimmedEmail,
+        company_name: trimmedCompany,
+      });
       setEmailTargetId(null);
-      setNewEmailValue('');
+      setEditUserForm({ name: '', email: '', company_name: '' });
       await loadUsers();
       onUsersUpdated?.();
-      setSuccess('E-mail do usuário atualizado com sucesso.');
+      setSuccess('Dados do usuário atualizados com sucesso.');
     } catch (err: any) {
-      setError(err.message || 'Erro ao atualizar e-mail.');
+      setError(err.message || 'Erro ao atualizar dados do usuário.');
     } finally {
       setSavingEmail(false);
     }
@@ -771,28 +777,45 @@ export function DevControlPanelModal({
                         </div>
 
                         {isEditingEmail ? (
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                          <div className="space-y-1.5 bg-[#F5F5F5] dark:bg-[#08140B] p-2.5 rounded-xl border border-[#009C3B]/40">
+                            <input
+                              type="text"
+                              value={editUserForm.name}
+                              onChange={(e) => setEditUserForm((p) => ({ ...p, name: e.target.value }))}
+                              placeholder="Nome completo"
+                              className="w-full px-2.5 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] text-[11px]"
+                            />
                             <input
                               type="email"
-                              value={newEmailValue}
-                              onChange={(e) => setNewEmailValue(e.target.value)}
-                              className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-full border border-[#009C3B] dark:border-[#99F90C] bg-white dark:bg-[#08140B] text-[11px] text-[#1A1A1A] dark:text-[#F2F7F3]"
+                              value={editUserForm.email}
+                              onChange={(e) => setEditUserForm((p) => ({ ...p, email: e.target.value }))}
+                              placeholder="E-mail"
+                              className="w-full px-2.5 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] text-[11px]"
                             />
-                            <button
-                              type="button"
-                              disabled={savingEmail}
-                              onClick={() => handleSaveEmail(u.id)}
-                              className="px-2.5 py-1 rounded-full bg-[#009C3B] text-white text-[11px] font-bold"
-                            >
-                              Salvar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEmailTargetId(null)}
-                              className="px-2 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[11px]"
-                            >
-                              Cancelar
-                            </button>
+                            <input
+                              type="text"
+                              value={editUserForm.company_name}
+                              onChange={(e) => setEditUserForm((p) => ({ ...p, company_name: e.target.value }))}
+                              placeholder="Empresa / Loja"
+                              className="w-full px-2.5 py-1.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] text-[11px]"
+                            />
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={savingEmail}
+                                onClick={() => handleSaveUserProfile(u.id)}
+                                className="px-3 py-1 rounded-full bg-[#009C3B] text-white text-[11px] font-bold"
+                              >
+                                {savingEmail ? '...' : 'Salvar'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEmailTargetId(null)}
+                                className="px-2.5 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[11px]"
+                              >
+                                Cancelar
+                              </button>
+                            </div>
                           </div>
                         ) : (
                           <div className="flex items-center gap-1.5 text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE] break-all">
@@ -801,13 +824,17 @@ export function DevControlPanelModal({
                               type="button"
                               onClick={() => {
                                 setEmailTargetId(u.id);
-                                setNewEmailValue(u.email);
+                                setEditUserForm({
+                                  name: u.name,
+                                  email: u.email,
+                                  company_name: u.company_name || '',
+                                });
                                 clearFeedback();
                               }}
-                              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-[#1a3a21] text-[#009C3B] dark:text-[#99F90C]"
-                              title="Alterar e-mail"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1a3a21] text-[#009C3B] dark:text-[#99F90C] font-bold"
+                              title="Editar nome, e-mail e empresa"
                             >
-                              <Pencil className="w-3 h-3" />
+                              <Pencil className="w-3 h-3" /> Editar
                             </button>
                           </div>
                         )}
@@ -929,32 +956,45 @@ export function DevControlPanelModal({
                                 {u.name} {isSelf && <span className="text-[10px] text-[#009C3B] dark:text-[#99F90C]">(Você)</span>}
                               </div>
                               {isEditingEmail ? (
-                                <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                <div className="mt-1 space-y-1.5 bg-[#F5F5F5] dark:bg-[#08140B] p-2 rounded-xl border border-[#009C3B]/40">
+                                  <input
+                                    type="text"
+                                    value={editUserForm.name}
+                                    onChange={(e) => setEditUserForm((p) => ({ ...p, name: e.target.value }))}
+                                    placeholder="Nome completo"
+                                    className="w-48 px-2.5 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] text-[11px]"
+                                  />
                                   <input
                                     type="email"
-                                    value={newEmailValue}
-                                    onChange={(e) => setNewEmailValue(e.target.value)}
-                                    placeholder="novo@email.com"
-                                    className="w-44 px-2.5 py-1 rounded-full border border-[#009C3B] dark:border-[#99F90C] bg-white dark:bg-[#08140B] text-[11px] text-[#1A1A1A] dark:text-[#F2F7F3] focus:outline-none"
+                                    value={editUserForm.email}
+                                    onChange={(e) => setEditUserForm((p) => ({ ...p, email: e.target.value }))}
+                                    placeholder="E-mail"
+                                    className="w-48 px-2.5 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] text-[11px]"
                                   />
-                                  <button
-                                    type="button"
-                                    disabled={savingEmail}
-                                    onClick={() => handleSaveEmail(u.id)}
-                                    className="px-2.5 py-0.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-[10px] font-bold cursor-pointer"
-                                  >
-                                    {savingEmail ? '...' : 'Salvar'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setEmailTargetId(null);
-                                      setNewEmailValue('');
-                                    }}
-                                    className="px-2 py-0.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[10px] text-[#4D4D4D] dark:text-[#A7C4AE] cursor-pointer"
-                                  >
-                                    Cancelar
-                                  </button>
+                                  <input
+                                    type="text"
+                                    value={editUserForm.company_name}
+                                    onChange={(e) => setEditUserForm((p) => ({ ...p, company_name: e.target.value }))}
+                                    placeholder="Empresa / Loja"
+                                    className="w-48 px-2.5 py-1 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] text-[11px]"
+                                  />
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={savingEmail}
+                                      onClick={() => handleSaveUserProfile(u.id)}
+                                      className="px-2.5 py-0.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-[10px] font-bold cursor-pointer"
+                                    >
+                                      {savingEmail ? '...' : 'Salvar'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEmailTargetId(null)}
+                                      className="px-2 py-0.5 rounded-full border border-[#E6E6E6] dark:border-[#1D3B24] text-[10px] text-[#4D4D4D] dark:text-[#A7C4AE] cursor-pointer"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </div>
                                 </div>
                               ) : (
                                 <div className="flex items-center gap-1.5 text-[11px] text-[#4D4D4D] dark:text-[#A7C4AE]">
@@ -963,11 +1003,15 @@ export function DevControlPanelModal({
                                     type="button"
                                     onClick={() => {
                                       setEmailTargetId(u.id);
-                                      setNewEmailValue(u.email);
+                                      setEditUserForm({
+                                        name: u.name,
+                                        email: u.email,
+                                        company_name: u.company_name || '',
+                                      });
                                       clearFeedback();
                                     }}
                                     className="p-0.5 rounded hover:bg-slate-200 dark:hover:bg-[#1a3a21] text-[#009C3B] dark:text-[#99F90C] cursor-pointer"
-                                    title="Alterar e-mail"
+                                    title="Editar nome, e-mail e empresa"
                                   >
                                     <Pencil className="w-3 h-3" />
                                   </button>

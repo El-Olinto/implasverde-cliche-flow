@@ -1870,6 +1870,15 @@ function getDirectThreadKey(userIdA, userIdB) {
   return `dm:${[userIdA, userIdB].sort().join(':')}`;
 }
 
+function enrichChatMessage(msg, users) {
+  if (!msg) return msg;
+  const sender = (users || []).find((u) => u.id === msg.sender_id);
+  return {
+    ...msg,
+    sender_avatar_url: sender?.avatar_url || msg.sender_avatar_url || null,
+  };
+}
+
 app.get('/api/chat/threads', requireAuth, (req, res) => {
   const db = readDb();
   const messages = db.chat_messages || [];
@@ -1899,7 +1908,9 @@ app.get('/api/chat/threads', requireAuth, (req, res) => {
         client_name: o.client_name,
         client_store: o.client_store || o.client_company || '',
         status: o.status,
-        last_message: threadMsgs[threadMsgs.length - 1] || null,
+        last_message: threadMsgs[threadMsgs.length - 1]
+          ? enrichChatMessage(threadMsgs[threadMsgs.length - 1], db.users)
+          : null,
         unread_count: unread,
       };
     })
@@ -1919,7 +1930,9 @@ app.get('/api/chat/threads', requireAuth, (req, res) => {
         thread_key: key,
         pinned: pinnedSet.has(key),
         peer: sanitizeUser(peer),
-        last_message: threadMsgs[threadMsgs.length - 1] || null,
+        last_message: threadMsgs[threadMsgs.length - 1]
+          ? enrichChatMessage(threadMsgs[threadMsgs.length - 1], db.users)
+          : null,
         unread_count: unread,
       };
     })
@@ -2042,7 +2055,7 @@ app.get('/api/chat/messages', requireAuth, (req, res) => {
     writeDb(db);
   }
 
-  res.json({ messages: threadMessages });
+  res.json({ messages: threadMessages.map((m) => enrichChatMessage(m, db.users)) });
 });
 
 app.post('/api/chat/messages', requireAuth, async (req, res) => {
@@ -2089,6 +2102,7 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
     sender_id: req.user.id,
     sender_name: req.user.name,
     sender_role: req.user.role,
+    sender_avatar_url: req.user.avatar_url || null,
     recipient_id: peer ? peer.id : null,
     text: trimmedText,
     read_by: [req.user.id],
