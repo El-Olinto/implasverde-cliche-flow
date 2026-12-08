@@ -21,7 +21,13 @@ import {
 } from 'lucide-react';
 import { api, formatBRL, formatDateTime } from '../api';
 import { useAuth } from '../context/AuthContext';
-import type { ChatMessage, ClicheriaCatalogItem, OrderDetailResponse, OrderStatus } from '../types';
+import type {
+  ChatMentionCandidate,
+  ChatMessage,
+  ClicheriaCatalogItem,
+  OrderDetailResponse,
+  OrderStatus,
+} from '../types';
 import { StatusBadge } from './StatusBadge';
 import { BagArtPreview } from './BagArtPreview';
 import { copyToClipboard, openGmail, openMailClient, openOutlookWeb } from '../utils/mail';
@@ -92,6 +98,8 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
   // Order Chat tab state
   const [activeTab, setActiveTab] = useState<'details' | 'chat'>('details');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [mentionCandidates, setMentionCandidates] = useState<ChatMentionCandidate[]>([]);
+  const [selectedMentionIds, setSelectedMentionIds] = useState<string[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
   const [chatText, setChatText] = useState('');
   const [chatSending, setChatSending] = useState(false);
@@ -102,6 +110,9 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
     try {
       const res = await api.getChatMessages({ orderId });
       setChatMessages(res.messages);
+      if (Array.isArray(res.mentionCandidates)) {
+        setMentionCandidates(res.mentionCandidates);
+      }
     } catch {
       // ignore
     } finally {
@@ -116,8 +127,17 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
     setChatSending(true);
     setChatNotice('');
     try {
-      const res = await api.sendChatMessage({ orderId, text: trimmed });
+      const activeMentionIds = selectedMentionIds.filter((id) => {
+        const candidate = mentionCandidates.find((c) => c.id === id);
+        return candidate && trimmed.toLowerCase().includes(`@${candidate.name.toLowerCase()}`);
+      });
+      const res = await api.sendChatMessage({
+        orderId,
+        text: trimmed,
+        mentionedUserIds: activeMentionIds.length > 0 ? activeMentionIds : undefined,
+      });
       setChatText('');
+      setSelectedMentionIds([]);
       setChatMessages((prev) => [...prev, res.message]);
       if (res.emailLogs && res.emailLogs.length > 0) {
         setChatNotice(`Aviso por e-mail registrado para: ${res.emailLogs.map((l) => l.to).join(', ')}`);
@@ -468,26 +488,78 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                 </div>
               )}
 
-              <form
-                onSubmit={handleSendChat}
-                className="shrink-0 sticky bottom-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] bg-white dark:bg-[#0F2414] border-t border-[#E6E6E6] dark:border-[#1D3B24] flex items-center gap-2"
-              >
-                <input
-                  value={chatText}
-                  onChange={(e) => setChatText(e.target.value)}
-                  placeholder={`Enviar mensagem sobre ${order.code || 'este pedido'}...`}
-                  enterKeyHint="send"
-                  className="flex-1 min-w-0 min-h-[44px] px-4 py-2.5 rounded-full bg-white dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24] text-base sm:text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#9DB8A3]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
-                />
-                <button
-                  type="submit"
-                  disabled={chatSending || !chatText.trim()}
-                  className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  Enviar
-                </button>
-              </form>
+              {(() => {
+                const mentionMatch = chatText.match(/(?:^|\s)@([^\s@]*)$/);
+                const mentionQuery = mentionMatch ? mentionMatch[1].toLowerCase() : null;
+                const filteredMentions =
+                  mentionQuery !== null
+                    ? mentionCandidates.filter(
+                        (c) =>
+                          c.name.toLowerCase().includes(mentionQuery) ||
+                          c.role.toLowerCase().includes(mentionQuery),
+                      )
+                    : [];
+
+                return (
+                  <div className="relative shrink-0 sticky bottom-0">
+                    {mentionQuery !== null && filteredMentions.length > 0 && (
+                      <div className="absolute bottom-full left-3 right-3 sm:left-4 sm:right-auto sm:w-80 mb-1.5 rounded-2xl bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] shadow-xl max-h-48 overflow-y-auto z-20 p-1.5 space-y-0.5">
+                        <div className="px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#4D4D4D] dark:text-[#9DB8A3]">
+                          Marcar interessado (e-mail direcionado)
+                        </div>
+                        {filteredMentions.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              const replaced = chatText.replace(/(^|\s)@([^\s@]*)$/, `$1@${c.name} `);
+                              setChatText(replaced);
+                              setSelectedMentionIds((prev) => (prev.includes(c.id) ? prev : [...prev, c.id]));
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-[#F5F5F5] dark:hover:bg-[#132D19] text-left cursor-pointer"
+                          >
+                            <div className="w-6 h-6 rounded-full border border-[#009C3B]/30 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] flex items-center justify-center shrink-0 overflow-hidden text-[9px] font-extrabold text-[#0E3801] dark:text-[#99F90C]">
+                              {c.avatar_url ? (
+                                <img src={c.avatar_url} alt={c.name} className="w-full h-full object-cover" />
+                              ) : (
+                                <span>{c.name.trim().slice(0, 2).toUpperCase()}</span>
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3] truncate">
+                                {c.name}
+                              </div>
+                              <div className="text-[10px] text-[#009C3B] dark:text-[#99F90C] font-semibold">
+                                {c.role}
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <form
+                      onSubmit={handleSendChat}
+                      className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] bg-white dark:bg-[#0F2414] border-t border-[#E6E6E6] dark:border-[#1D3B24] flex items-center gap-2"
+                    >
+                      <input
+                        value={chatText}
+                        onChange={(e) => setChatText(e.target.value)}
+                        placeholder={`Mensagem sobre ${order.code || 'este pedido'} (use @ para marcar alguém)...`}
+                        enterKeyHint="send"
+                        className="flex-1 min-w-0 min-h-[44px] px-4 py-2.5 rounded-full bg-white dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24] text-base sm:text-xs text-[#1A1A1A] dark:text-[#F2F7F3] placeholder:text-[#4D4D4D]/60 dark:placeholder:text-[#9DB8A3]/60 focus:outline-none focus:ring-2 focus:ring-[#009C3B] dark:focus:ring-[#99F90C]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={chatSending || !chatText.trim()}
+                        className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-full bg-[#009C3B] hover:bg-[#078735] dark:bg-[#00A63C] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        Enviar
+                      </button>
+                    </form>
+                  </div>
+                );
+              })()}
             </div>
           ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

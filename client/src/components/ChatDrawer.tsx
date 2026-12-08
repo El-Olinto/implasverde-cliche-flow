@@ -367,10 +367,7 @@ export function ChatDrawer({
                       }`}
                     >
                       <ChatAvatar name={t.peer.name} avatarUrl={t.peer.avatar_url} size="md" />
-                      {activePeer && (
-                    <ChatAvatar name={activePeer.peer.name} avatarUrl={activePeer.peer.avatar_url} size="md" />
-                  )}
-                  <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-extrabold text-[#1A1A1A] dark:text-[#F2F7F3] truncate inline-flex items-center gap-1">
                             {t.pinned && <Pin className="w-3 h-3 text-[#009C3B] dark:text-[#99F90C] shrink-0" />}

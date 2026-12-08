@@ -256,10 +256,12 @@ export const api = {
     const qs = new URLSearchParams();
     if (params.orderId) qs.set('orderId', params.orderId);
     if (params.peerId) qs.set('peerId', params.peerId);
-    return request<{ messages: ChatMessage[] }>(`/api/chat/messages?${qs.toString()}`);
+    return request<{ messages: ChatMessage[]; mentionCandidates?: import('./types').ChatMentionCandidate[] }>(
+      `/api/chat/messages?${qs.toString()}`,
+    );
   },
 
-  sendChatMessage: (payload: { orderId?: string; peerId?: string; text: string }) =>
+  sendChatMessage: (payload: { orderId?: string; peerId?: string; text: string; mentionedUserIds?: string[] }) =>
     request<{ message: ChatMessage; emailLogs: EmailLog[] }>('/api/chat/messages', {
       method: 'POST',
       body: JSON.stringify(payload),

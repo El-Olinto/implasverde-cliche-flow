@@ -227,6 +227,13 @@ export interface ChatMessage {
   created_at: string;
 }
 
+export interface ChatMentionCandidate {
+  id: string;
+  name: string;
+  role: Role;
+  avatar_url?: string | null;
+}
+
 export interface OrderChatThread {
   thread_key?: string;
   pinned?: boolean;

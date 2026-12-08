@@ -2117,8 +2117,58 @@ function enrichChatMessage(msg, users) {
   };
 }
 
+const CANCELLED_CHAT_TTL_MS = 48 * 60 * 60 * 1000;
+const COMPLETED_CHAT_TTL_MS = 60 * 24 * 60 * 60 * 1000;
+
+function purgeExpiredOrderChats(db, nowMs = Date.now()) {
+  if (!db || !Array.isArray(db.chat_messages) || db.chat_messages.length === 0) {
+    return 0;
+  }
+  const expiredOrderIds = new Set();
+  for (const ord of db.orders || []) {
+    const updatedMs = new Date(ord.updated_at || ord.created_at || 0).getTime();
+    if (!Number.isFinite(updatedMs) || updatedMs <= 0) continue;
+    const ageMs = nowMs - updatedMs;
+    if (ord.status === STATUSES.CANCELADO && ageMs >= CANCELLED_CHAT_TTL_MS) {
+      expiredOrderIds.add(ord.id);
+    } else if (ord.status === STATUSES.CLICHE_ENTREGUE && ageMs >= COMPLETED_CHAT_TTL_MS) {
+      expiredOrderIds.add(ord.id);
+    }
+  }
+  if (expiredOrderIds.size === 0) return 0;
+  const before = db.chat_messages.length;
+  db.chat_messages = db.chat_messages.filter((m) => !m.order_id || !expiredOrderIds.has(m.order_id));
+  return before - db.chat_messages.length;
+}
+
+function getOrderMentionCandidates(db, order, currentUserId) {
+  if (!order) return [];
+  return (db.users || [])
+    .filter((u) => u.active && u.id !== currentUserId && canUserViewOrder(u, order))
+    .map((u) => ({
+      id: u.id,
+      name: u.name,
+      role: u.role,
+      avatar_url: u.avatar_url || null,
+    }));
+}
+
+setInterval(() => {
+  try {
+    const db = readDb();
+    if (purgeExpiredOrderChats(db) > 0) {
+      writeDb(db);
+    }
+  } catch {
+    // ignore background cleanup error
+  }
+}, 60 * 60 * 1000);
+
 app.get('/api/chat/threads', requireAuth, (req, res) => {
   const db = readDb();
+  if (purgeExpiredOrderChats(db) > 0) {
+    writeDb(db);
+  }
   const messages = db.chat_messages || [];
   const currentUser = db.users.find((u) => u.id === req.user.id);
   const pinnedSet = new Set(Array.isArray(currentUser?.pinned_threads) ? currentUser.pinned_threads : []);
@@ -2254,10 +2304,12 @@ app.get('/api/chat/messages', requireAuth, (req, res) => {
   }
 
   const db = readDb();
+  const purgedCount = purgeExpiredOrderChats(db);
   let threadKey = '';
+  let order = null;
 
   if (orderId) {
-    const order = db.orders.find((o) => o.id === String(orderId));
+    order = db.orders.find((o) => o.id === String(orderId));
     if (!order) {
       return res.status(404).json({ error: 'Pedido não encontrado.' });
     }
@@ -2289,15 +2341,18 @@ app.get('/api/chat/messages', requireAuth, (req, res) => {
     }
   }
 
-  if (markedRead) {
+  if (markedRead || purgedCount > 0) {
     writeDb(db);
   }
 
-  res.json({ messages: threadMessages.map((m) => enrichChatMessage(m, db.users)) });
+  res.json({
+    messages: threadMessages.map((m) => enrichChatMessage(m, db.users)),
+    ...(order ? { mentionCandidates: getOrderMentionCandidates(db, order, req.user.id) } : {}),
+  });
 });
 
 app.post('/api/chat/messages', requireAuth, async (req, res) => {
-  const { orderId, peerId, text } = req.body || {};
+  const { orderId, peerId, text, mentionedUserIds } = req.body || {};
   const trimmedText = String(text || '').trim();
   if (!trimmedText) {
     return res.status(400).json({ error: 'A mensagem não pode estar vazia.' });
@@ -2364,7 +2419,25 @@ app.post('/api/chat/messages', requireAuth, async (req, res) => {
   if (peer) {
     addRecipient(peer.email, peer.name);
   } else if (order) {
-    if (req.user.role === ROLES.CLIENTE) {
+    const candidates = getOrderMentionCandidates(db, order, req.user.id);
+    const mentionedSet = new Set(
+      Array.isArray(mentionedUserIds) ? mentionedUserIds.map((id) => String(id)) : [],
+    );
+    const lowerText = trimmedText.toLowerCase();
+    for (const c of candidates) {
+      const nameLower = String(c.name || '').trim().toLowerCase();
+      if (nameLower && lowerText.includes(`@${nameLower}`)) {
+        mentionedSet.add(c.id);
+      }
+    }
+
+    if (mentionedSet.size > 0) {
+      for (const u of db.users) {
+        if (u.active && mentionedSet.has(u.id) && canUserViewOrder(u, order)) {
+          addRecipient(u.email, u.name);
+        }
+      }
+    } else if (req.user.role === ROLES.CLIENTE) {
       for (const u of db.users) {
         if (u.active && (u.role === ROLES.DESIGN || u.role === ROLES.DEV || u.role === ROLES.COMERCIAL)) {
           addRecipient(u.email, u.name);
