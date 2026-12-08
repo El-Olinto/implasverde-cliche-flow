@@ -536,6 +536,7 @@ export function ChatDrawer({
                               {formatDateTime(m.created_at)}
                             </div>
                           </div>
+                          {isMe && <ChatAvatar name={user?.name || m.sender_name} avatarUrl={msgAvatar} size="xs" />}
                         </div>
                       );
                     })

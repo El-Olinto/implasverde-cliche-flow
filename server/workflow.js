@@ -149,7 +149,7 @@ const STATUS_META = {
 
 const VALID_TRANSITIONS = {
   [STATUSES.PEDIDO_RECEBIDO]: [STATUSES.EM_CRIACAO_ARTE, STATUSES.CANCELADO],
-  [STATUSES.EM_CRIACAO_ARTE]: [STATUSES.AGUARDANDO_APROVACAO_ARTE, STATUSES.CANCELADO],
+  [STATUSES.EM_CRIACAO_ARTE]: [STATUSES.AGUARDANDO_APROVACAO_ARTE, STATUSES.PEDIDO_RECEBIDO, STATUSES.CANCELADO],
   [STATUSES.AGUARDANDO_APROVACAO_ARTE]: [
     STATUSES.ARTE_APROVADA,
     STATUSES.AJUSTE_ARTE_SOLICITADO,
@@ -222,6 +222,16 @@ function validateAndApplyTransition(order, payload) {
     updates.art_version = (order.art_version || 1) + 1;
   }
 
+  if (to_status === STATUSES.EM_CRIACAO_ARTE) {
+    if (payload.actor_id) updates.assigned_designer_id = payload.actor_id;
+    updates.assigned_designer_name = (actor_name || 'Equipe Implasverde').trim();
+  }
+
+  if (order.status === STATUSES.EM_CRIACAO_ARTE && to_status === STATUSES.PEDIDO_RECEBIDO) {
+    updates.assigned_designer_id = null;
+    updates.assigned_designer_name = '';
+  }
+
   if (to_status === STATUSES.AGUARDANDO_ORCAMENTO_CLICHERIA) {
     const clicheriaName = (payload.clicheria_name ?? order.clicheria_name ?? '').trim();
     const clicheriaEmail = (payload.clicheria_email ?? order.clicheria_email ?? '').trim();
@@ -273,6 +283,13 @@ function validateAndApplyTransition(order, payload) {
     updated_at: now,
   };
 
+  let defaultComment = STATUS_META[to_status].description;
+  if (to_status === STATUSES.EM_CRIACAO_ARTE) {
+    defaultComment = `${(actor_name || 'Equipe Implasverde').trim()} está desenvolvendo o layout da sacola`;
+  } else if (order.status === STATUSES.EM_CRIACAO_ARTE && to_status === STATUSES.PEDIDO_RECEBIDO) {
+    defaultComment = `${(actor_name || 'Equipe Implasverde').trim()} desassumiu o pedido e devolveu para a fila.`;
+  }
+
   const event = {
     id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     order_id: order.id,
@@ -280,7 +297,7 @@ function validateAndApplyTransition(order, payload) {
     actor_name: (actor_name || 'Equipe Implasverde').trim(),
     from_status: order.status,
     to_status,
-    comment: trimmedComment || STATUS_META[to_status].description,
+    comment: trimmedComment || defaultComment,
     created_at: now,
   };
 

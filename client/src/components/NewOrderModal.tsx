@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, PlusCircle, UserPlus, Upload, FileText, Trash2 } from 'lucide-react';
+import { X, Plus, PlusCircle, UserPlus, Upload, FileText, Trash2 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import type { ClientRecord } from '../types';
@@ -75,11 +75,12 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
     commercial_owner: isClient ? 'Portal do Cliente' : 'Mariana (Comercial)',
     bag_type: 'Sacola Alça Camiseta',
     dimensions: '40x50 cm',
+    extra_dimensions: [] as string[],
     material: 'PEAD Virgem 0,04mm',
     material_color: 'Branco',
     print_colors: '2 cores (Verde + Branco)',
+    print_sides: 'FRENTE' as 'FRENTE' | 'FRENTE_VERSO',
     quantity: 100,
-    desired_deadline: '',
     notes: '',
   });
   const [attachments, setAttachments] = useState<StagedOrderAttachment[]>([]);
@@ -188,6 +189,7 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
     try {
       await api.createOrder({
         ...form,
+        extra_dimensions: form.extra_dimensions.map((d) => d.trim()).filter(Boolean),
         attachments: attachments.map(({ filename, mimeType, dataBase64 }) => ({
           filename,
           mimeType,
@@ -414,9 +416,23 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
-                Dimensão (Padrões Implasverde) *
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3]">
+                  Dimensão (Padrões Implasverde) *
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      extra_dimensions: [...prev.extra_dimensions, ''],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#009C3B] dark:text-[#99F90C] hover:underline cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add outro tamanho
+                </button>
+              </div>
               <input
                 required
                 list="dimension-presets"
@@ -429,6 +445,38 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
                   <option key={d} value={d} />
                 ))}
               </datalist>
+              {form.extra_dimensions.length > 0 && (
+                <div className="mt-2 space-y-2">
+                  {form.extra_dimensions.map((extraDim, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        list="dimension-presets"
+                        value={extraDim}
+                        onChange={(e) => {
+                          const next = [...form.extra_dimensions];
+                          next[idx] = e.target.value;
+                          setForm({ ...form, extra_dimensions: next });
+                        }}
+                        placeholder={`Tamanho adicional ${idx + 2} (ex: 30x40 cm)`}
+                        className="flex-1 min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-xs text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            extra_dimensions: prev.extra_dimensions.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        title="Remover tamanho"
+                        className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -479,6 +527,24 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
+                Lados da Impressão *
+              </label>
+              <select
+                value={form.print_sides}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    print_sides: e.target.value === 'FRENTE_VERSO' ? 'FRENTE_VERSO' : 'FRENTE',
+                  })
+                }
+                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
+              >
+                <option value="FRENTE">Somente Frente</option>
+                <option value="FRENTE_VERSO">Frente e Verso</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
                 Peso (kg)
               </label>
               <input
@@ -487,17 +553,6 @@ export function NewOrderModal({ onClose, onCreated }: NewOrderModalProps) {
                 step="0.5"
                 value={form.quantity}
                 onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
-                className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-[#F2F7F3] mb-1">
-                Prazo Desejado
-              </label>
-              <input
-                type="date"
-                value={form.desired_deadline}
-                onChange={(e) => setForm({ ...form, desired_deadline: e.target.value })}
                 className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-slate-300 dark:border-[#1D3B24] bg-white dark:bg-[#08140B] text-sm text-slate-900 dark:text-[#F2F7F3] focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-[#00A63C]"
               />
             </div>

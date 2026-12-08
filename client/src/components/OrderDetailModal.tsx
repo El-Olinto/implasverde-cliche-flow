@@ -17,6 +17,7 @@ import {
   Columns2,
   FileText,
   Download,
+  RotateCcw,
 } from 'lucide-react';
 import { api, formatBRL, formatDateTime } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -415,18 +416,22 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                   chatMessages.map((m) => {
                     const isMe = m.sender_id === user?.id;
                     const avatarUrl = isMe ? user?.avatar_url : m.sender_avatar_url;
-                    const initials = (m.sender_name || 'U').trim().slice(0, 2).toUpperCase();
+                    const initials = (m.sender_name || (isMe ? user?.name : 'U') || 'U')
+                      .trim()
+                      .slice(0, 2)
+                      .toUpperCase();
+                    const avatarNode = (
+                      <div className="w-7 h-7 rounded-full border border-[#009C3B]/30 dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] flex items-center justify-center shrink-0 overflow-hidden text-[10px] font-extrabold text-[#0E3801] dark:text-[#99F90C]">
+                        {avatarUrl ? (
+                          <img src={avatarUrl} alt={m.sender_name || user?.name || 'Usuário'} className="w-full h-full object-cover" />
+                        ) : (
+                          <span>{initials}</span>
+                        )}
+                      </div>
+                    );
                     return (
                       <div key={m.id} className={`flex items-end gap-2 ${isMe ? 'justify-end' : 'justify-start'}`}>
-                        {!isMe && (
-                          <div className="w-7 h-7 rounded-full border border-[#009C3B]/30 dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] flex items-center justify-center shrink-0 overflow-hidden text-[10px] font-extrabold text-[#0E3801] dark:text-[#99F90C]">
-                            {avatarUrl ? (
-                              <img src={avatarUrl} alt={m.sender_name} className="w-full h-full object-cover" />
-                            ) : (
-                              <span>{initials}</span>
-                            )}
-                          </div>
-                        )}
+                        {!isMe && avatarNode}
                         <div
                           className={`max-w-[85%] sm:max-w-[78%] min-w-0 break-words [overflow-wrap:anywhere] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${
                             isMe
@@ -449,6 +454,7 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                             {formatDateTime(m.created_at)}
                           </div>
                         </div>
+                        {isMe && avatarNode}
                       </div>
                     );
                   })
@@ -667,8 +673,20 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                     <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.bag_type}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 dark:text-[#9DB8A3] block">Dimensão</span>
-                    <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.dimensions}</span>
+                    <span className="text-slate-400 dark:text-[#9DB8A3] block">
+                      {order.extra_dimensions && order.extra_dimensions.length > 0 ? 'Dimensões' : 'Dimensão'}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                      <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.dimensions}</span>
+                      {order.extra_dimensions?.map((dim, idx) => (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-[#0F2414] border border-emerald-200 dark:border-[#1D3B24] text-[11px] font-semibold text-[#0E3801] dark:text-[#99F90C]"
+                        >
+                          {dim}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                   <div>
                     <span className="text-slate-400 dark:text-[#9DB8A3] block">Material</span>
@@ -685,19 +703,17 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                     <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.print_colors}</span>
                   </div>
                   <div>
+                    <span className="text-slate-400 dark:text-[#9DB8A3] block">Lados da Impressão</span>
+                    <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">
+                      {order.print_sides === 'FRENTE_VERSO' ? 'Frente e Verso' : 'Somente Frente'}
+                    </span>
+                  </div>
+                  <div>
                     <span className="text-slate-400 dark:text-[#9DB8A3] block">Peso</span>
                     <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">
                       {order.quantity.toLocaleString('pt-BR')} kg
                     </span>
                   </div>
-                  {order.desired_deadline && (
-                    <div>
-                      <span className="text-slate-400 dark:text-[#9DB8A3] block">Prazo Desejado</span>
-                      <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">
-                        {new Date(`${order.desired_deadline}T12:00:00`).toLocaleDateString('pt-BR')}
-                      </span>
-                    </div>
-                  )}
                   <div>
                     <span className="text-slate-400 dark:text-[#9DB8A3] block">Comercial</span>
                     <span className="font-semibold text-slate-800 dark:text-[#F2F7F3]">{order.commercial_owner}</span>
@@ -1322,16 +1338,31 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                   </div>
                 )}
 
-                {canTransition('CANCELADO') && (
+                {(canTransition('CANCELADO') ||
+                  (order.status === 'EM_CRIACAO_ARTE' && canTransition('PEDIDO_RECEBIDO'))) && (
                   <div className="pt-2 border-t border-[#E6E6E6] dark:border-[#1D3B24]">
                     {!showCancel ? (
-                      <button
-                        type="button"
-                        onClick={() => setShowCancel(true)}
-                        className="inline-flex items-center gap-1 text-xs text-[#4D4D4D] dark:text-[#9DB8A3] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
-                      >
-                        <Ban className="w-3.5 h-3.5" /> Cancelar pedido
-                      </button>
+                      <div className="flex flex-wrap items-center gap-4">
+                        {order.status === 'EM_CRIACAO_ARTE' && canTransition('PEDIDO_RECEBIDO') && (
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handleTransition('PEDIDO_RECEBIDO')}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:text-amber-800 dark:hover:text-amber-200 cursor-pointer disabled:opacity-50"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" /> Desassumir pedido
+                          </button>
+                        )}
+                        {canTransition('CANCELADO') && (
+                          <button
+                            type="button"
+                            onClick={() => setShowCancel(true)}
+                            className="inline-flex items-center gap-1 text-xs text-[#4D4D4D] dark:text-[#9DB8A3] hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                          >
+                            <Ban className="w-3.5 h-3.5" /> Cancelar pedido
+                          </button>
+                        )}
+                      </div>
                     ) : (
                       <div className="flex flex-wrap items-center gap-2 mt-2">
                         <input

@@ -137,11 +137,15 @@ export interface Order {
   commercial_owner: string;
   bag_type: string;
   dimensions: string;
+  extra_dimensions?: string[];
   material: string;
   material_color?: string;
   print_colors: string;
+  print_sides?: 'FRENTE' | 'FRENTE_VERSO' | string;
   quantity: number;
   desired_deadline?: string;
+  assigned_designer_id?: string | null;
+  assigned_designer_name?: string;
   notes: string;
   attachments?: OrderAttachment[];
   status: OrderStatus;

@@ -152,15 +152,19 @@ export function SupplierPortalPage() {
               </div>
               <div>
                 <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Dimensões</span>
-                <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">{order.dimensions}</span>
+                <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">
+                  {[order.dimensions, ...(order.extra_dimensions || [])].join(' • ')}
+                </span>
               </div>
               <div>
                 <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Material</span>
                 <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">{order.material}</span>
               </div>
               <div>
-                <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Cores</span>
-                <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">{order.print_colors}</span>
+                <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Cores / Lados</span>
+                <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">
+                  {order.print_colors} ({order.print_sides === 'FRENTE_VERSO' ? 'Frente e Verso' : 'Somente Frente'})
+                </span>
               </div>
               <div>
                 <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Arte Aprovada</span>

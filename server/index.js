@@ -1233,11 +1233,23 @@ app.post('/api/orders', requireAuth, requireRole(ROLES.COMERCIAL, ROLES.CLIENTE,
       : String(body.commercial_owner || req.user.name).trim(),
     bag_type: String(body.bag_type).trim(),
     dimensions: String(body.dimensions).trim(),
+    extra_dimensions: Array.isArray(body.extra_dimensions)
+      ? Array.from(
+          new Set(
+            body.extra_dimensions
+              .map((d) => String(d || '').trim())
+              .filter((d) => d && d !== String(body.dimensions).trim()),
+          ),
+        ).slice(0, 15)
+      : [],
     material: String(body.material).trim(),
     material_color: String(body.material_color || '').trim(),
     print_colors: String(body.print_colors).trim(),
+    print_sides: body.print_sides === 'FRENTE_VERSO' ? 'FRENTE_VERSO' : 'FRENTE',
     quantity: Number(body.quantity) || 100,
     desired_deadline: String(body.desired_deadline || '').trim(),
+    assigned_designer_id: null,
+    assigned_designer_name: '',
     notes: String(body.notes || '').trim(),
     attachments: attachmentResult.attachments,
     status: STATUSES.PEDIDO_RECEBIDO,
@@ -1519,6 +1531,7 @@ app.patch('/api/orders/:id/transition', requireAuth, async (req, res) => {
   const result = validateAndApplyTransition(order, {
     ...body,
     quote_attachment: savedAttachment !== undefined ? savedAttachment : undefined,
+    actor_id: req.user.id,
     actor_role: req.user.role,
     actor_name: req.user.name,
   });
@@ -1805,9 +1818,11 @@ app.get('/api/public/client/:token', (req, res) => {
       client_store: order.client_store || order.client_company || '',
       bag_type: order.bag_type,
       dimensions: order.dimensions,
+      extra_dimensions: order.extra_dimensions || [],
       material: order.material,
       material_color: order.material_color || '',
       print_colors: order.print_colors,
+      print_sides: order.print_sides || 'FRENTE',
       quantity: order.quantity,
       desired_deadline: order.desired_deadline || '',
       status: order.status,
@@ -1903,9 +1918,11 @@ app.get('/api/public/supplier/:token', (req, res) => {
       clicheria_name: order.clicheria_name,
       bag_type: order.bag_type,
       dimensions: order.dimensions,
+      extra_dimensions: order.extra_dimensions || [],
       material: order.material,
       material_color: order.material_color || '',
       print_colors: order.print_colors,
+      print_sides: order.print_sides || 'FRENTE',
       quantity: order.quantity,
       desired_deadline: order.desired_deadline || '',
       status: order.status,

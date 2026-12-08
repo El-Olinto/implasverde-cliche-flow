@@ -249,6 +249,22 @@ function migrateDbObject(db) {
       ord.desired_deadline = '';
       migrated = true;
     }
+    if (ord.print_sides === undefined) {
+      ord.print_sides = 'FRENTE';
+      migrated = true;
+    }
+    if (!Array.isArray(ord.extra_dimensions)) {
+      ord.extra_dimensions = [];
+      migrated = true;
+    }
+    if (ord.assigned_designer_id === undefined) {
+      ord.assigned_designer_id = null;
+      migrated = true;
+    }
+    if (ord.assigned_designer_name === undefined) {
+      ord.assigned_designer_name = '';
+      migrated = true;
+    }
   }
   return migrated;
 }

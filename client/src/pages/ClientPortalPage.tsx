@@ -138,8 +138,12 @@ export function ClientPortalPage() {
               <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">{order.bag_type}</span>
             </div>
             <div>
-              <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Dimensão</span>
-              <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">{order.dimensions}</span>
+              <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">
+                {order.extra_dimensions && order.extra_dimensions.length > 0 ? 'Dimensões' : 'Dimensão'}
+              </span>
+              <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">
+                {[order.dimensions, ...(order.extra_dimensions || [])].join(' • ')}
+              </span>
             </div>
             <div>
               <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Material</span>
@@ -147,7 +151,9 @@ export function ClientPortalPage() {
             </div>
             <div>
               <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Impressão</span>
-              <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">{order.print_colors}</span>
+              <span className="font-semibold text-[#1A1A1A] dark:text-[#F2F7F3]">
+                {order.print_colors} ({order.print_sides === 'FRENTE_VERSO' ? 'Frente e Verso' : 'Somente Frente'})
+              </span>
             </div>
             <div>
               <span className="text-[#4D4D4D] dark:text-[#9DB8A3] block">Peso</span>
