@@ -58,6 +58,7 @@ function createDefaultSettings() {
     allow_client_registration: true,
     smtp_from_name: 'Implasverde | Fluxo de Artes',
     smtp: createDefaultSmtpSettings(),
+    cliche_code_last_seq: 451,
   };
 }
 
@@ -437,16 +438,42 @@ function generateNextCode(orders) {
   return `IMP-${year}-${String(maxSeq + 1).padStart(3, '0')}`;
 }
 
-function generateNextClicheCode(orders) {
-  let maxSeq = 451;
-  for (const ord of orders) {
-    const match = String(ord.cliche_code || '').match(/IMP0001-(\d+)/);
-    if (match) {
-      const n = parseInt(match[1], 10);
+function getMaxClicheSeq(orders, minSeq = 451) {
+  let maxSeq = Math.max(451, Number(minSeq) || 451);
+  for (const ord of orders || []) {
+    const matches = String(ord.cliche_code || '').matchAll(/IMP0001-(\d+)/g);
+    for (const m of matches) {
+      const n = parseInt(m[1], 10);
       if (n > maxSeq) maxSeq = n;
     }
+    if (Array.isArray(ord.size_cliche_codes)) {
+      for (const item of ord.size_cliche_codes) {
+        const m = String(item?.cliche_code || '').match(/IMP0001-(\d+)/);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (n > maxSeq) maxSeq = n;
+        }
+      }
+    }
   }
+  return maxSeq;
+}
+
+function generateNextClicheCode(orders, minSeq = 451) {
+  const maxSeq = getMaxClicheSeq(orders, minSeq);
   return `IMP0001-${maxSeq + 1}`;
+}
+
+function generateNextClicheCodesForOrder(orders, sizes, minSeq = 451) {
+  let seq = getMaxClicheSeq(orders, minSeq);
+  const cleanSizes = Array.isArray(sizes) && sizes.length > 0 ? sizes : ['Padrão'];
+  return cleanSizes.map((size) => {
+    seq += 1;
+    return {
+      size: String(size).trim(),
+      cliche_code: `IMP0001-${seq}`,
+    };
+  });
 }
 
 function generateNextClientCode(clients) {
@@ -470,6 +497,7 @@ module.exports = {
   generateToken,
   generateNextCode,
   generateNextClicheCode,
+  generateNextClicheCodesForOrder,
   generateNextClientCode,
   DB_PATH,
   UPLOADS_DIR,

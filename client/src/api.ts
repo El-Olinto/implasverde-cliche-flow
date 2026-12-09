@@ -330,6 +330,15 @@ export const api = {
       }
     ),
 
+  devSyncClicheCodes: (payload: { csvText?: string; lastCode?: string; lastSeq?: number }) =>
+    request<{ ok: boolean; last_seq: number; next_code: string; found_codes: number }>(
+      '/api/dev/sync-cliche-codes',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
+
   listClicherias: () => request<{ clicherias: ClicheriaCatalogItem[] }>('/api/clicherias'),
 
   createClicheria: (payload: { name: string; email: string; phone?: string; notes?: string }) =>

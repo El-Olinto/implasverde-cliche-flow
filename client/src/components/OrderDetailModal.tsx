@@ -68,6 +68,16 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
     dataBase64: string;
   } | null>(null);
   const [deliveryTracking, setDeliveryTracking] = useState('');
+  const [requestAdvanceNf, setRequestAdvanceNf] = useState(false);
+  const [clicheCostBearer, setClicheCostBearer] = useState<'CLIENTE' | 'FABRICA'>('FABRICA');
+  const [paymentProofFile, setPaymentProofFile] = useState<{
+    filename: string;
+    mimeType: string;
+    dataBase64: string;
+  } | null>(null);
+  const [corelFilesBySize, setCorelFilesBySize] = useState<
+    Record<string, { size: string; filename: string; mimeType: string; dataBase64: string }>
+  >({});
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
 
@@ -1361,20 +1371,218 @@ export function OrderDetailModal({ orderId, onClose, onUpdated }: OrderDetailMod
                   )}
 
                 {order.status === 'ORCAMENTO_APROVADO' && canTransition('EM_PRODUCAO_CLICHE') && (
-                  <div className="space-y-3">
+                  <div className="space-y-4">
                     <p className="text-xs text-[#0E3801] dark:text-[#99F90C] bg-[#99F90C]/20 dark:bg-[#0F2414] p-3 rounded-2xl border border-[#009C3B]/20 dark:border-[#1D3B24]">
-                      Cliente aprovou o valor de <strong>{formatBRL(order.quote_value_brl)}</strong>! Emita a
-                      ordem final de produção para a {order.clicheria_name}.
+                      Cliente aprovou o valor de <strong>{formatBRL(order.quote_value_brl)}</strong>! Configure as
+                      opções de faturamento, custeio e anexe o(s) arquivo(s) Corel para emitir a ordem de produção para a{' '}
+                      <strong>{order.clicheria_name}</strong>.
                     </p>
+
+                    <div className="p-3.5 rounded-2xl bg-[#F5F5F5]/80 dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24] space-y-3.5">
+                      <label className="flex items-center gap-2.5 cursor-pointer text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">
+                        <input
+                          type="checkbox"
+                          checked={requestAdvanceNf}
+                          onChange={(e) => setRequestAdvanceNf(e.target.checked)}
+                          className="w-4 h-4 accent-[#009C3B] rounded"
+                        />
+                        <span>Solicitar NF prévia para a clicheria</span>
+                      </label>
+
+                      <div className="space-y-2">
+                        <span className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">
+                          Custeio do Clichê
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setClicheCostBearer('FABRICA')}
+                            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-colors ${
+                              clicheCostBearer === 'FABRICA'
+                                ? 'bg-[#009C3B] text-white border-[#009C3B]'
+                                : 'bg-white dark:bg-[#0F2414] text-[#4D4D4D] dark:text-[#9DB8A3] border-[#E6E6E6] dark:border-[#1D3B24]'
+                            }`}
+                          >
+                            Custeio pela Fábrica (Implasverde)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setClicheCostBearer('CLIENTE')}
+                            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition-colors ${
+                              clicheCostBearer === 'CLIENTE'
+                                ? 'bg-[#009C3B] text-white border-[#009C3B]'
+                                : 'bg-white dark:bg-[#0F2414] text-[#4D4D4D] dark:text-[#9DB8A3] border-[#E6E6E6] dark:border-[#1D3B24]'
+                            }`}
+                          >
+                            Custeio pelo Cliente
+                          </button>
+                        </div>
+
+                        {clicheCostBearer === 'CLIENTE' && (
+                          <div className="pt-1">
+                            <label className="block text-[11px] font-semibold text-[#4D4D4D] dark:text-[#9DB8A3] mb-1">
+                              Anexar Comprovante para a Clicheria (PDF ou Imagem)
+                            </label>
+                            <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-dashed border-[#009C3B]/40 dark:border-[#1D3B24] bg-white dark:bg-[#0F2414] text-xs font-semibold text-[#1A1A1A] dark:text-[#F2F7F3] cursor-pointer">
+                              <Upload className="w-3.5 h-3.5 text-[#009C3B] dark:text-[#99F90C]" />
+                              <span>{paymentProofFile ? paymentProofFile.filename : 'Selecionar comprovante'}</span>
+                              <input
+                                type="file"
+                                accept="application/pdf,image/png,image/jpeg,image/webp"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  const reader = new FileReader();
+                                  reader.onload = () => {
+                                    setPaymentProofFile({
+                                      filename: file.name,
+                                      mimeType: file.type || 'application/pdf',
+                                      dataBase64: String(reader.result || ''),
+                                    });
+                                  };
+                                  reader.readAsDataURL(file);
+                                }}
+                              />
+                            </label>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-2 pt-1 border-t border-[#E6E6E6] dark:border-[#1D3B24]">
+                        <span className="block text-xs font-bold text-[#1A1A1A] dark:text-[#F2F7F3]">
+                          Arte em Corel (.cdr) para a Clicheria (1 código por tamanho)
+                        </span>
+                        <p className="text-[11px] text-[#4D4D4D] dark:text-[#9DB8A3]">
+                          Cada tamanho receberá um código de clichê sequencial e o arquivo será renomeado automaticamente
+                          com o nome do cliente e o código do pedido.
+                        </p>
+                        <div className="space-y-2">
+                          {[order.dimensions, ...(order.extra_dimensions || [])].filter(Boolean).map((sizeLabel) => {
+                            const staged = corelFilesBySize[sizeLabel];
+                            return (
+                              <div
+                                key={sizeLabel}
+                                className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24]"
+                              >
+                                <span className="text-xs font-bold text-[#0E3801] dark:text-[#99F90C]">
+                                  Tamanho: {sizeLabel}
+                                </span>
+                                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-dashed border-[#009C3B]/40 text-[11px] font-semibold text-[#1A1A1A] dark:text-[#F2F7F3] cursor-pointer hover:bg-emerald-50 dark:hover:bg-[#132D19]">
+                                  <Upload className="w-3.5 h-3.5 text-[#009C3B] dark:text-[#99F90C]" />
+                                  <span className="max-w-[200px] truncate">
+                                    {staged ? staged.filename : 'Anexar Corel (.cdr)'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept=".cdr,.pdf,.ai,.eps,.zip,application/pdf"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (!file) return;
+                                      const reader = new FileReader();
+                                      reader.onload = () => {
+                                        setCorelFilesBySize((prev) => ({
+                                          ...prev,
+                                          [sizeLabel]: {
+                                            size: sizeLabel,
+                                            filename: file.name,
+                                            mimeType: file.type || 'application/octet-stream',
+                                            dataBase64: String(reader.result || ''),
+                                          },
+                                        }));
+                                      };
+                                      reader.readAsDataURL(file);
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
                     <button
                       disabled={submitting}
-                      onClick={() => handleTransition('EM_PRODUCAO_CLICHE')}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer"
+                      onClick={() =>
+                        handleTransition('EM_PRODUCAO_CLICHE', {
+                          request_advance_nf: requestAdvanceNf,
+                          cliche_cost_bearer: clicheCostBearer,
+                          payment_proof_attachment:
+                            clicheCostBearer === 'CLIENTE' ? paymentProofFile || undefined : undefined,
+                          corel_files: Object.values(corelFilesBySize),
+                        })
+                      }
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#009C3B] dark:bg-[#00A63C] text-white text-xs font-bold hover:bg-[#078735] cursor-pointer disabled:opacity-50"
                     >
                       Emitir Ordem de Produção <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
                 )}
+
+                {(order.status === 'EM_PRODUCAO_CLICHE' || order.status === 'CLICHE_ENTREGUE') &&
+                  ((order.size_cliche_codes && order.size_cliche_codes.length > 0) ||
+                    order.request_advance_nf ||
+                    order.cliche_cost_bearer ||
+                    (order.corel_files && order.corel_files.length > 0)) && (
+                    <div className="p-3.5 rounded-2xl bg-[#F5F5F5] dark:bg-[#08140B] border border-[#E6E6E6] dark:border-[#1D3B24] space-y-2.5 text-xs">
+                      <div className="font-extrabold uppercase tracking-wider text-[10px] text-[#4D4D4D] dark:text-[#9DB8A3]">
+                        Ordem de Produção &amp; Faturamento
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {order.request_advance_nf && (
+                          <span className="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px]">
+                            NF Prévia Solicitada
+                          </span>
+                        )}
+                        {order.cliche_cost_bearer && (
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-[#0F2414] text-[#0E3801] dark:text-[#99F90C] font-bold text-[11px]">
+                            Custeio:{' '}
+                            {order.cliche_cost_bearer === 'CLIENTE' ? 'Pelo Cliente' : 'Pela Fábrica (Implasverde)'}
+                          </span>
+                        )}
+                      </div>
+                      {order.size_cliche_codes && order.size_cliche_codes.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {order.size_cliche_codes.map((sc, idx) => (
+                            <span
+                              key={idx}
+                              className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] font-semibold"
+                            >
+                              {sc.size}: <strong className="font-mono text-[#009C3B] dark:text-[#99F90C]">{sc.cliche_code}</strong>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {order.payment_proof_attachment?.url && (
+                        <div>
+                          <a
+                            href={order.payment_proof_attachment.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] font-bold text-[#009C3B] dark:text-[#99F90C]"
+                          >
+                            <Download className="w-3.5 h-3.5" /> Comprovante de Pagamento ({order.payment_proof_attachment.filename})
+                          </a>
+                        </div>
+                      )}
+                      {order.corel_files && order.corel_files.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {order.corel_files.map((cf) => (
+                            <a
+                              key={cf.id}
+                              href={cf.download_url || cf.url}
+                              download={cf.renamed_filename}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#0F2414] border border-[#009C3B]/30 dark:border-[#1D3B24] font-bold text-[#0E3801] dark:text-[#99F90C]"
+                            >
+                              <Download className="w-3.5 h-3.5" /> {cf.renamed_filename}
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                 {order.status === 'EM_PRODUCAO_CLICHE' && canTransition('CLICHE_ENTREGUE') && (
                   <div className="space-y-3">

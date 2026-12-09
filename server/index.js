@@ -13,6 +13,7 @@ const {
   generateToken,
   generateNextCode,
   generateNextClicheCode,
+  generateNextClicheCodesForOrder,
   generateNextClientCode,
   UPLOADS_DIR,
 } = require('./store');
@@ -150,6 +151,12 @@ app.get('/api/uploads/:filename', (req, res) => {
       'Content-Security-Policy',
       "default-src 'none'; style-src 'unsafe-inline'; sandbox"
     );
+  }
+  if (req.query.download === '1') {
+    const rawName = String(req.query.name || safeName)
+      .replace(/[\\/:*?"<>|]+/g, '_')
+      .trim();
+    return res.download(filePath, rawName || safeName);
   }
   res.sendFile(filePath);
 });
@@ -770,7 +777,7 @@ app.patch('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) =
       from_email: '',
     },
   };
-  const { site_name, announcement_banner, allow_client_registration, smtp_from_name, smtp } = req.body || {};
+  const { site_name, announcement_banner, allow_client_registration, smtp_from_name, smtp, cliche_code_last_seq } = req.body || {};
 
   if (site_name !== undefined && String(site_name).trim()) {
     current.site_name = String(site_name).trim();
@@ -783,6 +790,12 @@ app.patch('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) =
   }
   if (smtp_from_name !== undefined && String(smtp_from_name).trim()) {
     current.smtp_from_name = String(smtp_from_name).trim();
+  }
+  if (cliche_code_last_seq !== undefined) {
+    const parsedSeq = Number(cliche_code_last_seq);
+    if (Number.isFinite(parsedSeq) && parsedSeq >= 0) {
+      current.cliche_code_last_seq = Math.floor(parsedSeq);
+    }
   }
 
   if (smtp && typeof smtp === 'object') {
@@ -852,6 +865,54 @@ app.patch('/api/dev/settings', requireAuth, requireRole(ROLES.DEV), (req, res) =
     smtp_configured: Boolean(smtpCfg),
     smtp_host: smtpCfg ? smtpCfg.host : (db.settings?.smtp?.host || process.env.SMTP_HOST || null),
     storage: getStorageInfo(),
+  });
+});
+
+app.post('/api/dev/sync-cliche-codes', requireAuth, requireRole(ROLES.DEV, ROLES.GESTOR), (req, res) => {
+  const { csvText, lastCode, lastSeq } = req.body || {};
+  const db = readDb();
+  let maxSeq = Number(db.settings?.cliche_code_last_seq || 451);
+  let foundCodes = 0;
+
+  if (lastSeq !== undefined && Number.isFinite(Number(lastSeq)) && Number(lastSeq) >= 0) {
+    maxSeq = Math.max(maxSeq, Math.floor(Number(lastSeq)));
+    foundCodes += 1;
+  }
+
+  const combinedText = `${String(lastCode || '')}\n${String(csvText || '')}`;
+  const matches = combinedText.matchAll(/IMP0001-(\d+)/gi);
+  for (const m of matches) {
+    const n = parseInt(m[1], 10);
+    if (Number.isFinite(n)) {
+      foundCodes += 1;
+      if (n > maxSeq) maxSeq = n;
+    }
+  }
+
+  if (foundCodes === 0 && lastCode && /^\d+$/.test(String(lastCode).trim())) {
+    const n = parseInt(String(lastCode).trim(), 10);
+    if (Number.isFinite(n)) {
+      foundCodes = 1;
+      if (n > maxSeq) maxSeq = n;
+    }
+  }
+
+  if (foundCodes === 0) {
+    return res.status(400).json({
+      error: 'Nenhum código IMP0001-XXX válido encontrado na planilha ou no campo informado.',
+    });
+  }
+
+  if (!db.settings) db.settings = {};
+  db.settings.cliche_code_last_seq = maxSeq;
+  writeDb(db);
+
+  const nextCode = generateNextClicheCode(db.orders, maxSeq);
+  res.json({
+    ok: true,
+    last_seq: maxSeq,
+    next_code: nextCode,
+    found_codes: foundCodes,
   });
 });
 
@@ -1436,11 +1497,26 @@ async function notifyOrderTransition(db, order, toStatus, triggeredBy, baseUrl, 
     (toStatus === STATUSES.ORCAMENTO_APROVADO || toStatus === STATUSES.EM_PRODUCAO_CLICHE) &&
     order.clicheria_email
   ) {
+    const sizeCodesText =
+      Array.isArray(order.size_cliche_codes) && order.size_cliche_codes.length > 0
+        ? `\nCódigos por tamanho:\n${order.size_cliche_codes.map((s) => `• ${s.size}: ${s.cliche_code}`).join('\n')}`
+        : '';
+    const nfText = order.request_advance_nf ? '\nNF Prévia: Solicitada' : '';
+    const costText =
+      order.cliche_cost_bearer === 'CLIENTE'
+        ? `\nCusteio do Clichê: Pelo Cliente${order.payment_proof_attachment?.url ? ` (Comprovante: ${baseUrl}${order.payment_proof_attachment.url})` : ''}`
+        : order.cliche_cost_bearer === 'FABRICA'
+        ? '\nCusteio do Clichê: Pela Fábrica (Implasverde)'
+        : '';
+    const corelText =
+      Array.isArray(order.corel_files) && order.corel_files.length > 0
+        ? `\nArquivos Corel/Arte:\n${order.corel_files.map((f) => `• ${f.renamed_filename}: ${baseUrl}${f.download_url || f.url}`).join('\n')}`
+        : '';
     payload = {
       to: order.clicheria_email,
       toName: order.clicheria_name,
       subject: `[${orderCodeLabel}] Ordem de Produção de Clichê Autorizada — ${order.client_name}`,
-      text: `Olá ${order.clicheria_name || 'Parceiro'},\n\nO orçamento do pedido ${orderCodeLabel}${order.cliche_code ? ` (${order.cliche_code})` : ''} foi aprovado e a produção do clichê está autorizada.\n\nAcompanhe e informe a entrega pelo Portal da Clicheria:\n${supplierPortalUrl}\n\nImplasverde Embalagens`,
+      text: `Olá ${order.clicheria_name || 'Parceiro'},\n\nO orçamento do pedido ${orderCodeLabel}${order.cliche_code ? ` (${order.cliche_code})` : ''} foi aprovado e a produção do clichê está autorizada.${sizeCodesText}${nfText}${costText}${corelText}\n\nAcompanhe e informe a entrega pelo Portal da Clicheria:\n${supplierPortalUrl}\n\nImplasverde Embalagens`,
     };
   } else if (toStatus === STATUSES.CLICHE_ENTREGUE && order.client_email) {
     payload = {
@@ -1543,8 +1619,96 @@ app.patch('/api/orders/:id/transition', requireAuth, async (req, res) => {
     if (!result.updatedOrder.code) {
       result.updatedOrder.code = generateNextCode(db.orders);
     }
-    if (!result.updatedOrder.cliche_code) {
-      result.updatedOrder.cliche_code = generateNextClicheCode(db.orders);
+    const allSizes = [
+      result.updatedOrder.dimensions,
+      ...(Array.isArray(result.updatedOrder.extra_dimensions) ? result.updatedOrder.extra_dimensions : []),
+    ]
+      .map((s) => String(s || '').trim())
+      .filter(Boolean);
+
+    if (!Array.isArray(result.updatedOrder.size_cliche_codes) || result.updatedOrder.size_cliche_codes.length === 0) {
+      const sizeCodes = generateNextClicheCodesForOrder(
+        db.orders,
+        allSizes,
+        db.settings?.cliche_code_last_seq || 451,
+      );
+      result.updatedOrder.size_cliche_codes = sizeCodes;
+      result.updatedOrder.cliche_code = sizeCodes.map((s) => s.cliche_code).join(', ');
+    } else if (!result.updatedOrder.cliche_code) {
+      result.updatedOrder.cliche_code = result.updatedOrder.size_cliche_codes.map((s) => s.cliche_code).join(', ');
+    }
+
+    result.updatedOrder.request_advance_nf = Boolean(body.request_advance_nf);
+    result.updatedOrder.cliche_cost_bearer =
+      body.cliche_cost_bearer === 'CLIENTE'
+        ? 'CLIENTE'
+        : body.cliche_cost_bearer === 'FABRICA'
+        ? 'FABRICA'
+        : '';
+
+    if (
+      result.updatedOrder.cliche_cost_bearer === 'CLIENTE' &&
+      body.payment_proof_attachment &&
+      body.payment_proof_attachment.dataBase64
+    ) {
+      const savedProof = saveQuoteAttachment(order.id, body.payment_proof_attachment);
+      if (savedProof && savedProof.error) {
+        return res.status(400).json({ error: savedProof.error });
+      }
+      if (savedProof && savedProof.attachment) {
+        result.updatedOrder.payment_proof_attachment = savedProof.attachment;
+      }
+    }
+
+    if (Array.isArray(body.corel_files) && body.corel_files.length > 0) {
+      const savedCorelFiles = [];
+      const cleanClient = String(result.updatedOrder.client_name || 'Cliente')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 40) || 'Cliente';
+      const orderCodePart = result.updatedOrder.code || result.updatedOrder.id;
+
+      for (const cf of body.corel_files) {
+        if (!cf || !cf.dataBase64) continue;
+        const sizeLabel = String(cf.size || result.updatedOrder.dimensions || '').trim();
+        const matchedSizeObj =
+          (result.updatedOrder.size_cliche_codes || []).find((s) => s.size === sizeLabel) ||
+          (result.updatedOrder.size_cliche_codes || [])[0];
+        const clicheCodePart = matchedSizeObj?.cliche_code || result.updatedOrder.cliche_code || 'CLICHE';
+        const cleanSizePart = sizeLabel
+          .replace(/[^a-zA-Z0-9xX_-]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .slice(0, 25);
+
+        const matchB64 = String(cf.dataBase64).match(/^data:([^;]+);base64,(.+)$/);
+        const rawB64 = matchB64 ? matchB64[2] : String(cf.dataBase64).replace(/^data:[^,]+,/, '');
+        const buffer = Buffer.from(rawB64, 'base64');
+        if (!buffer.length || buffer.length > 25 * 1024 * 1024) {
+          return res.status(400).json({ error: `Arquivo Corel "${cf.filename || sizeLabel}" inválido ou acima de 25 MB.` });
+        }
+
+        const origExt = path.extname(String(cf.filename || 'arte.cdr')).toLowerCase() || '.cdr';
+        const safeExt = /\.(cdr|pdf|ai|eps|zip|svg|png|jpg|jpeg)$/.test(origExt) ? origExt : '.cdr';
+        const renamedFilename = `${cleanClient}_${orderCodePart}_${clicheCodePart}${cleanSizePart ? `_${cleanSizePart}` : ''}${safeExt}`;
+        const storedFilename = `corel_${order.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}${safeExt}`;
+        fs.writeFileSync(path.join(UPLOADS_DIR, storedFilename), buffer);
+
+        savedCorelFiles.push({
+          id: `crl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          size: sizeLabel,
+          cliche_code: clicheCodePart,
+          original_filename: String(cf.filename || `arte${safeExt}`),
+          renamed_filename: renamedFilename,
+          url: `/api/uploads/${storedFilename}`,
+          download_url: `/api/uploads/${storedFilename}?download=1&name=${encodeURIComponent(renamedFilename)}`,
+          sizeBytes: buffer.length,
+        });
+      }
+      if (savedCorelFiles.length > 0) {
+        result.updatedOrder.corel_files = savedCorelFiles;
+      }
     }
   }
 
@@ -1937,6 +2101,11 @@ app.get('/api/public/supplier/:token', (req, res) => {
       quote_lead_time_days: order.quote_lead_time_days,
       quote_notes: order.quote_notes,
       quote_attachment: order.quote_attachment || null,
+      size_cliche_codes: order.size_cliche_codes || [],
+      request_advance_nf: Boolean(order.request_advance_nf),
+      cliche_cost_bearer: order.cliche_cost_bearer || '',
+      payment_proof_attachment: order.payment_proof_attachment || null,
+      corel_files: order.corel_files || [],
       delivery_tracking: order.delivery_tracking,
       updated_at: order.updated_at,
     },

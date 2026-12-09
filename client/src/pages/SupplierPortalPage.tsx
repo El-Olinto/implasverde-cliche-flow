@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CheckCircle2, AlertTriangle, Send, PackageCheck, Upload, FileText } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Send, PackageCheck, Upload, FileText, Download } from 'lucide-react';
 import { api, formatBRL, formatDateTime } from '../api';
 import type { Order, OrderEvent } from '../types';
 import { BagArtPreview } from '../components/BagArtPreview';
@@ -183,6 +183,65 @@ export function SupplierPortalPage() {
                 </div>
               )}
             </div>
+            {((order.size_cliche_codes && order.size_cliche_codes.length > 0) ||
+              order.request_advance_nf ||
+              order.cliche_cost_bearer ||
+              order.payment_proof_attachment ||
+              (order.corel_files && order.corel_files.length > 0)) && (
+              <div className="mt-3 p-4 rounded-2xl bg-emerald-50/70 dark:bg-[#08140B] border border-[#009C3B]/25 dark:border-[#1D3B24] space-y-2.5 text-xs">
+                <div className="flex flex-wrap gap-2">
+                  {order.request_advance_nf && (
+                    <span className="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px]">
+                      NF Prévia Solicitada
+                    </span>
+                  )}
+                  {order.cliche_cost_bearer && (
+                    <span className="px-2.5 py-1 rounded-full bg-white dark:bg-[#0F2414] border border-[#009C3B]/30 text-[#0E3801] dark:text-[#99F90C] font-bold text-[11px]">
+                      Custeio: {order.cliche_cost_bearer === 'CLIENTE' ? 'Pelo Cliente' : 'Pela Fábrica (Implasverde)'}
+                    </span>
+                  )}
+                </div>
+                {order.size_cliche_codes && order.size_cliche_codes.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {order.size_cliche_codes.map((sc, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] font-semibold"
+                      >
+                        {sc.size}:{' '}
+                        <strong className="font-mono text-[#009C3B] dark:text-[#99F90C]">{sc.cliche_code}</strong>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {order.payment_proof_attachment?.url && (
+                  <div>
+                    <a
+                      href={order.payment_proof_attachment.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] font-bold text-[#009C3B] dark:text-[#99F90C]"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Comprovante de Pagamento ({order.payment_proof_attachment.filename})
+                    </a>
+                  </div>
+                )}
+                {order.corel_files && order.corel_files.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {order.corel_files.map((cf) => (
+                      <a
+                        key={cf.id}
+                        href={cf.download_url || cf.url}
+                        download={cf.renamed_filename}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#009C3B] text-white font-bold hover:bg-[#078735]"
+                      >
+                        <Download className="w-3.5 h-3.5" /> {cf.renamed_filename}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <BagArtPreview

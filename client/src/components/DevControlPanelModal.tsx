@@ -104,6 +104,10 @@ export function DevControlPanelModal({
   const [testEmailTo, setTestEmailTo] = useState(currentUser?.email || '');
   const [testingEmail, setTestingEmail] = useState(false);
   const [testEmailStatus, setTestEmailStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [syncLastCode, setSyncLastCode] = useState('');
+  const [syncCsvText, setSyncCsvText] = useState('');
+  const [syncingCodes, setSyncingCodes] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Tab 3: Clicherias Catalog
   const [clicherias, setClicherias] = useState<ClicheriaCatalogItem[]>([]);
@@ -1501,6 +1505,78 @@ export function DevControlPanelModal({
                         </div>
                       )}
                     </div>
+                  </div>
+
+                  <div className="bg-[#F5F5F5] dark:bg-[#08140B] rounded-2xl p-4 border border-[#E6E6E6] dark:border-[#1D3B24] space-y-3">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#0E3801] dark:text-[#99F90C]">
+                      Sincronização de Códigos de Clichê (Planilha)
+                    </div>
+                    <p className="text-[11px] text-[#4D4D4D] dark:text-[#9DB8A3]">
+                      Importe um arquivo <code>.csv</code> / <code>.txt</code> da planilha ou informe o último código
+                      utilizado (ex: <code>IMP0001-480</code>). Os próximos códigos serão gerados em sequência apenas
+                      quando a confecção do clichê for aprovada.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        value={syncLastCode}
+                        onChange={(e) => setSyncLastCode(e.target.value)}
+                        placeholder="Último código (ex: IMP0001-480)"
+                        className="flex-1 min-w-[200px] px-3.5 py-2 rounded-full bg-white dark:bg-[#0F2414] border border-[#E6E6E6] dark:border-[#1D3B24] text-xs text-[#1A1A1A] dark:text-[#F2F7F3]"
+                      />
+                      <label className="px-4 py-2 rounded-full border border-dashed border-[#009C3B]/40 bg-white dark:bg-[#0F2414] text-xs font-semibold text-[#1A1A1A] dark:text-[#F2F7F3] cursor-pointer">
+                        <span>{syncCsvText ? 'Planilha carregada' : 'Carregar .CSV / .TXT'}</span>
+                        <input
+                          type="file"
+                          accept=".csv,.txt"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const reader = new FileReader();
+                            reader.onload = () => setSyncCsvText(String(reader.result || ''));
+                            reader.readAsText(file);
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={syncingCodes || (!syncLastCode.trim() && !syncCsvText.trim())}
+                        onClick={async () => {
+                          setSyncingCodes(true);
+                          setSyncStatus(null);
+                          try {
+                            const res = await api.devSyncClicheCodes({
+                              lastCode: syncLastCode.trim() || undefined,
+                              csvText: syncCsvText || undefined,
+                            });
+                            setSyncStatus({
+                              ok: true,
+                              text: `Sincronizado! Último código: IMP0001-${res.last_seq}. Próximo código ao aprovar produção: ${res.next_code}.`,
+                            });
+                            setSyncLastCode('');
+                            setSyncCsvText('');
+                          } catch (err: any) {
+                            setSyncStatus({ ok: false, text: err.message || 'Erro ao sincronizar códigos.' });
+                          } finally {
+                            setSyncingCodes(false);
+                          }
+                        }}
+                        className="px-4 py-2 rounded-full bg-[#009C3B] hover:bg-[#078735] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                      >
+                        {syncingCodes ? 'Sincronizando...' : 'Sincronizar Sequência'}
+                      </button>
+                    </div>
+                    {syncStatus && (
+                      <div
+                        className={`p-2.5 rounded-xl text-xs font-semibold ${
+                          syncStatus.ok
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                            : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                        }`}
+                      >
+                        {syncStatus.text}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex justify-end">

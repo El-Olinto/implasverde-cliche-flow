@@ -162,6 +162,20 @@ export interface Order {
   quote_lead_time_days: number | null;
   quote_notes: string;
   quote_attachment?: QuoteAttachment | null;
+  size_cliche_codes?: Array<{ size: string; cliche_code: string }>;
+  request_advance_nf?: boolean;
+  cliche_cost_bearer?: 'CLIENTE' | 'FABRICA' | '';
+  payment_proof_attachment?: QuoteAttachment | null;
+  corel_files?: Array<{
+    id: string;
+    size: string;
+    cliche_code: string;
+    original_filename: string;
+    renamed_filename: string;
+    url: string;
+    download_url?: string;
+    sizeBytes?: number;
+  }>;
   delivery_tracking: string;
   client_token: string;
   supplier_token: string;
